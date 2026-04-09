@@ -91,6 +91,10 @@ export default function GameCanvas({ onHome, hands, videoRef, mode = '1p' }) {
   const pausedRef = useRef(false);
   const gameOverRef = useRef(false);
   const lastSideRef = useRef(null);
+  const containerRef = useRef(null);
+
+  // Finger screen position for Hud button detection
+  const fingerScreenPosRef = useRef({ active: false, x: 0, y: 0 });
 
   const prevP1 = useRef({ x: STAGE.W * 0.25, y: STAGE.H * 0.5 });
   const prevP2 = useRef({ x: STAGE.W * 0.75, y: STAGE.H * 0.5 });
@@ -321,6 +325,23 @@ export default function GameCanvas({ onHome, hands, videoRef, mode = '1p' }) {
         drawHandOverlay(octx, lmData, overlay.width, overlay.height);
       }
     }
+
+    // Update finger screen pos for Hud button detection
+    const cont = containerRef.current;
+    if (cont) {
+      const contRect = cont.getBoundingClientRect();
+      // Use P1 finger (or any active finger) for button interaction
+      const c1 = curP1.current;
+      const c2 = curP2.current;
+      const active = c1.active || c2.active;
+      const fx = c1.active ? c1.x : c2.x;
+      const fy = c1.active ? c1.y : c2.y;
+      fingerScreenPosRef.current = {
+        active,
+        x: (fx / STAGE.W) * contRect.width,
+        y: (fy / STAGE.H) * contRect.height,
+      };
+    }
   }, [landmarks]);
 
   const { startLoop, stopLoop } = useGameLoop(update, render);
@@ -353,7 +374,7 @@ export default function GameCanvas({ onHome, hands, videoRef, mode = '1p' }) {
 
   return (
     <div className="flex flex-col items-center gap-3">
-      <div className="relative" style={{ width: displayW, height: displayH }}>
+      <div ref={containerRef} className="relative" style={{ width: displayW, height: displayH }}>
         <canvas
           ref={canvasRef}
           width={STAGE.W}
@@ -368,37 +389,19 @@ export default function GameCanvas({ onHome, hands, videoRef, mode = '1p' }) {
           className="absolute inset-0 rounded-lg"
           style={{ width: displayW, height: displayH, pointerEvents: 'none' }}
         />
-        <div className="absolute inset-0" style={{ width: displayW, height: displayH }}>
-          <Hud
-            message={message}
-            gameOver={gameOver}
-            paused={paused}
-            scoreLeft={scoreLeft}
-            scoreRight={scoreRight}
-            onRestart={handleRestart}
-            onPause={togglePause}
-            onHome={onHome}
-            scale={scale}
-          />
-        </div>
-        {paused && !gameOver && (
-          <div className="absolute inset-0 bg-black/60 flex items-center justify-center rounded-lg"
-               style={{ width: displayW, height: displayH }}>
-            <div className="flex flex-col items-center gap-4">
-              <p className="text-white font-bold text-4xl">일시정지</p>
-              <div className="flex gap-3">
-                <button onClick={togglePause}
-                  className="px-6 py-3 bg-green-500 hover:bg-green-400 text-white font-bold text-xl rounded-xl cursor-pointer">
-                  계속하기
-                </button>
-                <button onClick={onHome}
-                  className="px-6 py-3 bg-slate-600 hover:bg-slate-500 text-white font-bold text-xl rounded-xl cursor-pointer">
-                  홈으로
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
+        <Hud
+          message={message}
+          gameOver={gameOver}
+          paused={paused}
+          scoreLeft={scoreLeft}
+          scoreRight={scoreRight}
+          onRestart={handleRestart}
+          onPause={togglePause}
+          onHome={onHome}
+          scale={scale}
+          fingerScreenPos={fingerScreenPosRef}
+          containerRef={containerRef}
+        />
       </div>
     </div>
   );

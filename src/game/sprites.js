@@ -245,144 +245,28 @@ export function drawBall(ctx, ball) {
   ctx.restore();
 }
 
-/* ── Cloud animation ── */
-const clouds = [
-  { baseX: 40,  y: 25, s: 1.8, speed: 0.12 },
-  { baseX: 180, y: 45, s: 1.2, speed: 0.18 },
-  { baseX: 350, y: 20, s: 2.0, speed: 0.08 },
-  { baseX: 480, y: 40, s: 1.4, speed: 0.15 },
-  { baseX: 580, y: 55, s: 1.0, speed: 0.22 },
-];
-let cloudOffset = 0;
+/* ── Background image ── */
+let bgImage = null;
+let bgLoaded = false;
 
-export function tickClouds() {
-  cloudOffset += 1;
-}
+const bgImg = new Image();
+bgImg.src = '/back2.png';
+bgImg.onload = () => { bgImage = bgImg; bgLoaded = true; };
 
-/* ── Background — sunset beach (matching back1.png) ── */
+export function tickClouds() {} // kept for API compat
+
+/* ── Background — back1.png + net overlay ── */
 export function drawBackground(ctx) {
-  // Sunset sky gradient (purple → pink → orange → yellow)
-  const skyGrad = ctx.createLinearGradient(0, 0, 0, STAGE.GROUND_Y);
-  skyGrad.addColorStop(0, '#4a2c6a');    // deep purple top
-  skyGrad.addColorStop(0.25, '#8b4a8a'); // purple-pink
-  skyGrad.addColorStop(0.45, '#d4738a'); // warm pink
-  skyGrad.addColorStop(0.65, '#e8a060'); // orange
-  skyGrad.addColorStop(0.85, '#f0c848'); // golden
-  skyGrad.addColorStop(1, '#f8e880');    // bright yellow horizon
-  ctx.fillStyle = skyGrad;
-  ctx.fillRect(0, 0, STAGE.W, STAGE.GROUND_Y);
-
-  // Sun (large, near horizon)
-  const sunY = STAGE.GROUND_Y - 30;
-  const sunGrad = ctx.createRadialGradient(STAGE.W / 2, sunY, 0, STAGE.W / 2, sunY, 80);
-  sunGrad.addColorStop(0, 'rgba(255,240,200,0.9)');
-  sunGrad.addColorStop(0.4, 'rgba(255,200,100,0.5)');
-  sunGrad.addColorStop(1, 'rgba(255,150,50,0)');
-  ctx.fillStyle = sunGrad;
-  ctx.beginPath();
-  ctx.arc(STAGE.W / 2, sunY, 80, 0, Math.PI * 2);
-  ctx.fill();
-
-  // Sun core
-  ctx.fillStyle = '#fff8e0';
-  ctx.beginPath();
-  ctx.arc(STAGE.W / 2, sunY, 25, 0, Math.PI * 2);
-  ctx.fill();
-
-  // Animated clouds (warm pink/orange tones)
-  for (const c of clouds) {
-    const cx = (c.baseX + cloudOffset * c.speed) % (STAGE.W + 100) - 50;
-    drawCloud(ctx, cx, c.y, c.s);
+  if (bgLoaded) {
+    ctx.drawImage(bgImage, 0, 0, STAGE.W, STAGE.H);
+  } else {
+    // Fallback while loading
+    ctx.fillStyle = '#4a2c6a';
+    ctx.fillRect(0, 0, STAGE.W, STAGE.H);
   }
 
-  // Distant ocean strip
-  ctx.fillStyle = '#c07848';
-  ctx.fillRect(0, STAGE.GROUND_Y - 12, STAGE.W, 12);
-  ctx.fillStyle = '#d88850';
-  ctx.fillRect(0, STAGE.GROUND_Y - 6, STAGE.W, 6);
-
-  // Sand / beach court
-  const sandGrad = ctx.createLinearGradient(0, STAGE.GROUND_Y, 0, STAGE.H);
-  sandGrad.addColorStop(0, '#e8b848');
-  sandGrad.addColorStop(0.3, '#f0c860');
-  sandGrad.addColorStop(1, '#d8a838');
-  ctx.fillStyle = sandGrad;
-  ctx.fillRect(0, STAGE.GROUND_Y, STAGE.W, STAGE.H - STAGE.GROUND_Y);
-
-  // Court lines (white marking)
-  ctx.fillStyle = 'rgba(255,255,255,0.4)';
-  ctx.fillRect(40, STAGE.GROUND_Y + 2, STAGE.W - 80, 2);
-  // Side lines
-  ctx.fillRect(40, STAGE.GROUND_Y + 2, 2, STAGE.H - STAGE.GROUND_Y - 4);
-  ctx.fillRect(STAGE.W - 42, STAGE.GROUND_Y + 2, 2, STAGE.H - STAGE.GROUND_Y - 4);
-
-  // Palm trees
-  drawPalmTree(ctx, 18, STAGE.GROUND_Y, 70);
-  drawPalmTree(ctx, STAGE.W - 22, STAGE.GROUND_Y, 65);
-  drawPalmTree(ctx, 55, STAGE.GROUND_Y, 45);
-  drawPalmTree(ctx, STAGE.W - 58, STAGE.GROUND_Y, 50);
-
-  // Net
+  // Draw net on top of the image
   drawNet(ctx);
-}
-
-function drawCloud(ctx, cx, cy, s) {
-  // Warm sunset clouds (pink/orange)
-  const colors = [
-    'rgba(230,160,140,0.7)',
-    'rgba(240,180,150,0.6)',
-    'rgba(220,140,130,0.5)',
-  ];
-  px(ctx, cx, cy, 30 * s, 8 * s, colors[0]);
-  px(ctx, cx + 5 * s, cy - 5 * s, 20 * s, 7 * s, colors[1]);
-  px(ctx, cx + 10 * s, cy - 8 * s, 10 * s, 5 * s, colors[2]);
-  px(ctx, cx - 3 * s, cy + 3 * s, 18 * s, 4 * s, colors[1]);
-}
-
-function drawPalmTree(ctx, x, groundY, height) {
-  // Trunk (slightly curved)
-  ctx.strokeStyle = '#6a4a2a';
-  ctx.lineWidth = 5;
-  ctx.beginPath();
-  ctx.moveTo(x, groundY);
-  ctx.quadraticCurveTo(x + 6, groundY - height * 0.6, x + 3, groundY - height);
-  ctx.stroke();
-
-  // Trunk highlight
-  ctx.strokeStyle = '#8a6a4a';
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.moveTo(x + 1, groundY);
-  ctx.quadraticCurveTo(x + 7, groundY - height * 0.6, x + 4, groundY - height);
-  ctx.stroke();
-
-  // Leaves
-  const lx = x + 3;
-  const ly = groundY - height;
-  ctx.fillStyle = '#3a8a3a';
-  drawLeaf(ctx, lx, ly, -30, 28);
-  drawLeaf(ctx, lx, ly, -60, 24);
-  drawLeaf(ctx, lx, ly, 10, 26);
-  drawLeaf(ctx, lx, ly, 40, 22);
-  drawLeaf(ctx, lx, ly, -10, 30);
-  // Darker leaves behind
-  ctx.fillStyle = '#2a6a2a';
-  drawLeaf(ctx, lx, ly, -80, 20);
-  drawLeaf(ctx, lx, ly, 70, 18);
-}
-
-function drawLeaf(ctx, x, y, angleDeg, len) {
-  const a = angleDeg * Math.PI / 180;
-  const ex = x + Math.cos(a) * len;
-  const ey = y + Math.sin(a) * len;
-  const cx1 = x + Math.cos(a) * len * 0.3 + Math.sin(a) * 6;
-  const cy1 = y + Math.sin(a) * len * 0.3 - Math.cos(a) * 6;
-
-  ctx.beginPath();
-  ctx.moveTo(x, y);
-  ctx.quadraticCurveTo(cx1, cy1, ex, ey + 4);
-  ctx.quadraticCurveTo(cx1 - Math.sin(a) * 4, cy1 + Math.cos(a) * 4, x, y);
-  ctx.fill();
 }
 
 function drawNet(ctx) {
@@ -396,9 +280,9 @@ function drawNet(ctx) {
   ctx.fillStyle = '#eee';
   ctx.fillRect(netLeft - 3, NET.TOP_Y - 8, NET.W + 6, 4);
 
-  // Net mesh (alternating)
+  // Net mesh
   for (let y = NET.TOP_Y; y < STAGE.GROUND_Y; y += 5) {
-    ctx.fillStyle = y % 10 < 5 ? 'rgba(255,255,255,0.6)' : 'rgba(220,220,220,0.4)';
+    ctx.fillStyle = y % 10 < 5 ? 'rgba(255,255,255,0.55)' : 'rgba(220,220,220,0.35)';
     ctx.fillRect(netLeft - 3, y, NET.W + 6, 1);
   }
 
