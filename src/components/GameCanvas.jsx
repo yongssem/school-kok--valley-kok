@@ -168,7 +168,10 @@ export default function GameCanvas({ p1Char, p2Char, onHome }) {
     const rh = rightHand.current;
 
     if (lh.active) {
-      p1.targetX = (1 - lh.x) * (NET.X - NET.W / 2);
+      // Mirror x (0=right edge of camera → left of court), map full range to left court
+      const leftMin = p1.w / 2;
+      const leftMax = NET.X - NET.W / 2 - p1.w / 2;
+      p1.targetX = leftMin + (1 - lh.x) * (leftMax - leftMin);
       if (lh.jump) p1.jump();
       p1.fist = lh.fist;
       if (lh.fist && p1.jumping) p1.spike = true;
@@ -176,7 +179,9 @@ export default function GameCanvas({ p1Char, p2Char, onHome }) {
     }
 
     if (rh.active) {
-      p2.targetX = NET.X + NET.W / 2 + (1 - rh.x) * (STAGE.W - NET.X - NET.W / 2);
+      const rightMin = NET.X + NET.W / 2 + p2.w / 2;
+      const rightMax = STAGE.W - p2.w / 2;
+      p2.targetX = rightMin + (1 - rh.x) * (rightMax - rightMin);
       if (rh.jump) p2.jump();
       p2.fist = rh.fist;
       if (rh.fist && p2.jumping) p2.spike = true;

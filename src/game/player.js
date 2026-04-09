@@ -20,8 +20,8 @@ export class Player {
   }
 
   update() {
-    // Lerp horizontal movement toward target
-    this.x += (this.targetX - this.x) * MOVE_LERP;
+    // Snap to target — instant follow
+    this.x = this.targetX;
 
     // Gravity
     if (this.jumping) {

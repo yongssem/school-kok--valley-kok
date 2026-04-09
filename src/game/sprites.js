@@ -1,4 +1,4 @@
-import { STAGE, NET } from './constants.js';
+import { STAGE, NET, PLAYER_H } from './constants.js';
 
 /* ── Color Palettes ── */
 const SKIN = '#fdd0b0';
@@ -41,161 +41,121 @@ function getPose(player) {
   return moving ? 'run' : 'idle';
 }
 
-/* ── Scale factor for big characters ── */
-const S = 1.4; // base pixel scale
+/*
+ * Character layout — fits exactly in PLAYER_H (48px):
+ *   Head:   14px  (y+0  ~ y+14)
+ *   Body:   12px  (y+14 ~ y+26)
+ *   Shorts:  6px  (y+26 ~ y+32)
+ *   Legs:   12px  (y+32 ~ y+44)
+ *   Shoes:   4px  (y+44 ~ y+48)
+ */
 
-/* ── Head ── */
-function drawHead(ctx, cx, topY, charType, facing) {
-  const s = S;
-  const headW = 22 * s;
-  const headH = 20 * s;
-  const x = cx - headW / 2;
-  const y = topY;
-
-  // Face base
-  px(ctx, x + 2*s, y + 4*s, 18*s, 16*s, SKIN);
-  // Face highlight
-  px(ctx, x + 4*s, y + 5*s, 14*s, 6*s, '#ffe0c8');
+/* ── Head (14px tall) ── */
+function drawHead(ctx, cx, y, charType, facing) {
+  // Face
+  px(ctx, cx - 7, y + 3, 14, 11, SKIN);
+  px(ctx, cx - 5, y + 4, 10, 4, '#ffe0c8'); // highlight
 
   // Eyes
-  const eyeX = facing > 0 ? cx + 2*s : cx - 6*s;
-  // White
-  px(ctx, eyeX, y + 9*s, 4*s, 4*s, '#fff');
-  px(ctx, eyeX - 6*s, y + 9*s, 4*s, 4*s, '#fff');
-  // Pupils
-  px(ctx, eyeX + s, y + 10*s, 2*s, 2*s, '#222');
-  px(ctx, eyeX - 5*s, y + 10*s, 2*s, 2*s, '#222');
+  const ex = facing > 0 ? cx + 1 : cx - 5;
+  px(ctx, ex, y + 6, 3, 3, '#fff');
+  px(ctx, ex - 5, y + 6, 3, 3, '#fff');
+  px(ctx, ex + 1, y + 7, 1, 1, '#222');
+  px(ctx, ex - 4, y + 7, 1, 1, '#222');
 
   // Mouth
-  px(ctx, cx - 2*s, y + 15*s, 4*s, s, '#c66');
+  px(ctx, cx - 1, y + 11, 3, 1, '#c66');
 
-  // Cheeks (blush)
-  px(ctx, x + 3*s, y + 13*s, 3*s, 2*s, '#f9a');
-  px(ctx, x + 16*s, y + 13*s, 3*s, 2*s, '#f9a');
+  // Cheeks
+  px(ctx, cx - 6, y + 9, 2, 1, '#f9a');
+  px(ctx, cx + 5, y + 9, 2, 1, '#f9a');
 
   // Hair
-  const hairColor = isGirl(charType) ? HAIR_GIRL : HAIR_BOY;
-  // Top hair
-  px(ctx, x, y, headW, 6*s, hairColor);
-  px(ctx, x + s, y - s, (headW - 2*s), 2*s, hairColor);
-  // Side hair
-  px(ctx, x, y + 4*s, 3*s, 10*s, hairColor);
-  px(ctx, x + headW - 3*s, y + 4*s, 3*s, 10*s, hairColor);
+  const hc = isGirl(charType) ? HAIR_GIRL : HAIR_BOY;
+  px(ctx, cx - 8, y, 16, 4, hc);       // top
+  px(ctx, cx - 8, y + 3, 2, 7, hc);    // left side
+  px(ctx, cx + 6, y + 3, 2, 7, hc);    // right side
 
   if (isGirl(charType)) {
-    // Long side hair flowing down
-    const sideX = facing > 0 ? x - 2*s : x + headW - s;
-    px(ctx, sideX, y + 6*s, 4*s, 24*s, hairColor);
-    // Hair ribbon
-    px(ctx, sideX + s, y + 8*s, 2*s, 2*s, charType.includes('blue') ? '#f4a' : '#ff6');
+    // Long flowing hair
+    const sx = facing > 0 ? cx - 9 : cx + 7;
+    px(ctx, sx, y + 4, 3, 18, hc);
+    // Ribbon
+    px(ctx, sx + 1, y + 6, 1, 2, charType.includes('blue') ? '#f4a' : '#ff6');
   }
-
-  return y + headH;
 }
 
-/* ── Body (torso) ── */
-function drawBody(ctx, cx, topY, charType, pose) {
-  const s = S;
+/* ── Body (12px shirt + 6px shorts = 18px) ── */
+function drawBody(ctx, cx, y, charType) {
   const { main, dark, shorts } = shirtColors(charType);
-  const bodyW = 18 * s;
-  const bodyH = 14 * s;
-  const x = cx - bodyW / 2;
-
   // Shirt
-  px(ctx, x, topY, bodyW, bodyH, main);
-  // Collar
-  px(ctx, cx - 4*s, topY, 8*s, 3*s, dark);
-  // Shirt number (center stripe)
-  px(ctx, cx - s, topY + 5*s, 2*s, 6*s, dark);
+  px(ctx, cx - 8, y, 16, 12, main);
+  px(ctx, cx - 6, y, 12, 2, dark);      // collar
+  px(ctx, cx - 1, y + 4, 2, 6, dark);   // center stripe
 
   // Shorts
-  const shortsY = topY + bodyH;
-  px(ctx, x + s, shortsY, bodyW - 2*s, 8*s, shorts);
-
-  return shortsY + 8*s;
+  px(ctx, cx - 7, y + 12, 14, 6, shorts);
 }
 
 /* ── Arms ── */
 function drawArms(ctx, cx, shoulderY, pose, facing) {
-  const s = S;
-  const armW = 5 * s;
-  const armH = 14 * s;
-
   switch (pose) {
-    case 'spike': {
-      // Both arms raised high
-      px(ctx, cx - 14*s, shoulderY - 16*s, armW, 18*s, SKIN);
-      px(ctx, cx + 9*s, shoulderY - 16*s, armW, 18*s, SKIN);
-      // Fists at top
-      px(ctx, cx - 14*s, shoulderY - 18*s, armW + s, 4*s, SKIN_SHADOW);
-      px(ctx, cx + 9*s, shoulderY - 18*s, armW + s, 4*s, SKIN_SHADOW);
+    case 'spike':
+      // Arms up high
+      px(ctx, cx - 12, shoulderY - 12, 4, 14, SKIN);
+      px(ctx, cx + 8, shoulderY - 12, 4, 14, SKIN);
+      px(ctx, cx - 12, shoulderY - 14, 4, 3, SKIN_SHADOW);
+      px(ctx, cx + 8, shoulderY - 14, 4, 3, SKIN_SHADOW);
       break;
-    }
     case 'dive': {
-      // Arms stretched forward
-      const dx = facing * 16 * s;
-      px(ctx, cx + dx, shoulderY + 2*s, 12*s, armW, SKIN);
-      px(ctx, cx + dx + (facing > 0 ? 10*s : -4*s), shoulderY + 2*s, 4*s, armW, SKIN_SHADOW);
+      const dx = facing * 12;
+      px(ctx, cx + dx, shoulderY + 2, 10, 4, SKIN);
       break;
     }
-    case 'jump': {
-      // Arms slightly up and out
-      px(ctx, cx - 14*s, shoulderY - 4*s, armW, armH, SKIN);
-      px(ctx, cx + 9*s, shoulderY - 4*s, armW, armH, SKIN);
+    case 'jump':
+      px(ctx, cx - 12, shoulderY - 2, 4, 10, SKIN);
+      px(ctx, cx + 8, shoulderY - 2, 4, 10, SKIN);
       break;
-    }
-    default: {
-      // Idle / run — arms at sides
-      px(ctx, cx - 14*s, shoulderY + 2*s, armW, armH, SKIN);
-      px(ctx, cx + 9*s, shoulderY + 2*s, armW, armH, SKIN);
-      // Hands
-      px(ctx, cx - 14*s, shoulderY + 2*s + armH, armW, 3*s, SKIN_SHADOW);
-      px(ctx, cx + 9*s, shoulderY + 2*s + armH, armW, 3*s, SKIN_SHADOW);
-    }
+    default:
+      // Arms at sides
+      px(ctx, cx - 12, shoulderY + 1, 4, 12, SKIN);
+      px(ctx, cx + 8, shoulderY + 1, 4, 12, SKIN);
+      px(ctx, cx - 12, shoulderY + 13, 4, 2, SKIN_SHADOW);
+      px(ctx, cx + 8, shoulderY + 13, 4, 2, SKIN_SHADOW);
   }
 }
 
-/* ── Legs ── */
+/* ── Legs (12px leg + 4px shoe = 16px) ── */
 function drawLegs(ctx, cx, hipY, pose, frame) {
-  const s = S;
-  const legW = 6 * s;
-  const legH = 16 * s;
-
   switch (pose) {
     case 'jump':
-    case 'spike': {
-      // Legs tucked / bent
-      px(ctx, cx - 8*s, hipY, legW, 10*s, SKIN);
-      px(ctx, cx + 2*s, hipY, legW, 10*s, SKIN);
-      // Shoes
-      px(ctx, cx - 8*s, hipY + 10*s, legW + s, 4*s, SHOES);
-      px(ctx, cx + 2*s, hipY + 10*s, legW + s, 4*s, SHOES);
+    case 'spike':
+      // Tucked
+      px(ctx, cx - 6, hipY, 5, 8, SKIN);
+      px(ctx, cx + 1, hipY, 5, 8, SKIN);
+      px(ctx, cx - 6, hipY + 8, 5, 4, SHOES);
+      px(ctx, cx + 1, hipY + 8, 5, 4, SHOES);
       break;
-    }
-    case 'dive': {
-      // Legs stretched behind
-      px(ctx, cx - 6*s, hipY, 12*s, legW, SKIN);
-      px(ctx, cx - 8*s, hipY + s, 4*s, legW - s, SHOES);
+    case 'dive':
+      px(ctx, cx - 5, hipY, 10, 4, SKIN);
+      px(ctx, cx - 6, hipY + 2, 4, 3, SHOES);
       break;
-    }
     case 'run': {
-      // Alternating legs
       const step = Math.floor(frame / 5) % 2;
-      const ext1 = step * 4 * s;
-      const ext2 = (1 - step) * 4 * s;
-      px(ctx, cx - 8*s, hipY, legW, legH + ext1, SKIN);
-      px(ctx, cx + 2*s, hipY, legW, legH + ext2, SKIN);
-      px(ctx, cx - 8*s, hipY + legH + ext1, legW + s, 4*s, SHOES);
-      px(ctx, cx + 2*s, hipY + legH + ext2, legW + s, 4*s, SHOES);
+      const e1 = step * 3;
+      const e2 = (1 - step) * 3;
+      px(ctx, cx - 6, hipY, 5, 12 + e1, SKIN);
+      px(ctx, cx + 1, hipY, 5, 12 + e2, SKIN);
+      px(ctx, cx - 6, hipY + 12 + e1, 5, 4, SHOES);
+      px(ctx, cx + 1, hipY + 12 + e2, 5, 4, SHOES);
       break;
     }
-    default: {
-      // Idle — standing
-      px(ctx, cx - 8*s, hipY, legW, legH, SKIN);
-      px(ctx, cx + 2*s, hipY, legW, legH, SKIN);
-      px(ctx, cx - 8*s, hipY + legH, legW + s, 4*s, SHOES);
-      px(ctx, cx + 2*s, hipY + legH, legW + s, 4*s, SHOES);
-    }
+    default:
+      // Idle
+      px(ctx, cx - 6, hipY, 5, 12, SKIN);
+      px(ctx, cx + 1, hipY, 5, 12, SKIN);
+      px(ctx, cx - 6, hipY + 12, 5, 4, SHOES);
+      px(ctx, cx + 1, hipY + 12, 5, 4, SHOES);
   }
 }
 
@@ -207,21 +167,20 @@ export function drawPlayer(ctx, player, charType) {
   const pose = getPose(player);
   const facing = player.isLeft ? 1 : -1;
 
-  // player.y = feet position (GROUND_Y), draw upward from there
-  const feetY = player.y;
-  const totalH = player.h;
-  const topY = feetY - totalH;
+  // player.y = feet position (GROUND_Y), draw upward
+  const topY = player.y - PLAYER_H;
+  const cx = player.x;
 
   // Shadow on ground
   ctx.fillStyle = 'rgba(0,0,0,0.15)';
   ctx.beginPath();
-  ctx.ellipse(player.x, STAGE.GROUND_Y + 2, 20, 5, 0, 0, Math.PI * 2);
+  ctx.ellipse(cx, STAGE.GROUND_Y + 2, 14, 4, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  const headBottom = drawHead(ctx, player.x, topY, charType, facing);
-  const bodyBottom = drawBody(ctx, player.x, headBottom - 2, charType, pose);
-  drawArms(ctx, player.x, headBottom + 2, pose, facing);
-  drawLegs(ctx, player.x, bodyBottom, pose, _frame);
+  drawHead(ctx, cx, topY, charType, facing);           // y+0..14
+  drawBody(ctx, cx, topY + 14, charType);               // y+14..32
+  drawArms(ctx, cx, topY + 16, pose, facing);           // from shoulder
+  drawLegs(ctx, cx, topY + 32, pose, _frame);           // y+32..48
 }
 
 /* ── Ball — beach volleyball style ── */
@@ -232,10 +191,10 @@ export function drawBall(ctx, ball) {
 
   const r = ball.r;
 
-  // Ball shadow on ground
+  // Shadow on ground
   ctx.fillStyle = 'rgba(0,0,0,0.12)';
   ctx.beginPath();
-  ctx.ellipse(4, STAGE.GROUND_Y - ball.y + 2, r * 0.7, 4, 0, 0, Math.PI * 2);
+  ctx.ellipse(3, STAGE.GROUND_Y - ball.y + 2, r * 0.6, 3, 0, 0, Math.PI * 2);
   ctx.fill();
 
   // Main circle
@@ -244,8 +203,7 @@ export function drawBall(ctx, ball) {
   ctx.arc(0, 0, r, 0, Math.PI * 2);
   ctx.fill();
 
-  // Colored panels (beach volleyball style)
-  // Red panel
+  // Colored panels
   ctx.fillStyle = BALL_RED;
   ctx.beginPath();
   ctx.moveTo(0, 0);
@@ -253,7 +211,6 @@ export function drawBall(ctx, ball) {
   ctx.closePath();
   ctx.fill();
 
-  // Blue panel
   ctx.fillStyle = BALL_BLUE;
   ctx.beginPath();
   ctx.moveTo(0, 0);
@@ -261,7 +218,6 @@ export function drawBall(ctx, ball) {
   ctx.closePath();
   ctx.fill();
 
-  // Yellow panel
   ctx.fillStyle = BALL_YELLOW;
   ctx.beginPath();
   ctx.moveTo(0, 0);
@@ -269,9 +225,9 @@ export function drawBall(ctx, ball) {
   ctx.closePath();
   ctx.fill();
 
-  // Seam lines
+  // Seams
   ctx.strokeStyle = '#bbb';
-  ctx.lineWidth = 1.5;
+  ctx.lineWidth = 1;
   for (let i = 0; i < 6; i++) {
     const a = (Math.PI * 2 * i) / 6;
     ctx.beginPath();
@@ -281,17 +237,17 @@ export function drawBall(ctx, ball) {
   }
 
   // Highlight
-  ctx.fillStyle = 'rgba(255,255,255,0.4)';
+  ctx.fillStyle = 'rgba(255,255,255,0.35)';
   ctx.beginPath();
-  ctx.arc(-r * 0.3, -r * 0.3, r * 0.35, 0, Math.PI * 2);
+  ctx.arc(-r * 0.3, -r * 0.3, r * 0.3, 0, Math.PI * 2);
   ctx.fill();
 
   ctx.restore();
 }
 
-/* ── Background — richer like the original ── */
+/* ── Background ── */
 export function drawBackground(ctx) {
-  // Sky gradient (deeper blue at top)
+  // Sky
   const skyGrad = ctx.createLinearGradient(0, 0, 0, STAGE.GROUND_Y);
   skyGrad.addColorStop(0, '#5588cc');
   skyGrad.addColorStop(0.4, '#77aadd');
@@ -299,7 +255,7 @@ export function drawBackground(ctx) {
   ctx.fillStyle = skyGrad;
   ctx.fillRect(0, 0, STAGE.W, STAGE.GROUND_Y);
 
-  // Distant mountains
+  // Mountains
   ctx.fillStyle = '#7a9a6a';
   drawMountain(ctx, 100, STAGE.GROUND_Y, 180, 60);
   drawMountain(ctx, 300, STAGE.GROUND_Y, 200, 50);
@@ -308,18 +264,18 @@ export function drawBackground(ctx) {
   drawMountain(ctx, 50, STAGE.GROUND_Y, 140, 35);
   drawMountain(ctx, 400, STAGE.GROUND_Y, 180, 40);
 
-  // Clouds (bigger, fluffier)
+  // Clouds
   drawCloud(ctx, 60, 30, 1.5);
   drawCloud(ctx, 200, 55, 1.0);
   drawCloud(ctx, 380, 25, 1.8);
   drawCloud(ctx, 500, 50, 1.2);
   drawCloud(ctx, 560, 70, 0.8);
 
-  // Low horizon clouds
+  // Horizon haze
   ctx.fillStyle = 'rgba(255,255,255,0.5)';
   ctx.fillRect(0, STAGE.GROUND_Y - 20, STAGE.W, 12);
 
-  // Court / sand
+  // Sand ground
   const sandGrad = ctx.createLinearGradient(0, STAGE.GROUND_Y, 0, STAGE.H);
   sandGrad.addColorStop(0, '#e8c870');
   sandGrad.addColorStop(0.3, '#f0d8a0');
@@ -327,11 +283,9 @@ export function drawBackground(ctx) {
   ctx.fillStyle = sandGrad;
   ctx.fillRect(0, STAGE.GROUND_Y, STAGE.W, STAGE.H - STAGE.GROUND_Y);
 
-  // Court lines
+  // Court top line
   ctx.fillStyle = '#d4a848';
   ctx.fillRect(0, STAGE.GROUND_Y, STAGE.W, 3);
-  ctx.fillStyle = '#c89838';
-  ctx.fillRect(0, STAGE.GROUND_Y + 3, STAGE.W, 1);
 
   // Net
   drawNet(ctx);
@@ -346,35 +300,24 @@ function drawMountain(ctx, cx, baseY, w, h) {
   ctx.fill();
 }
 
-function drawCloud(ctx, cx, cy, scale) {
-  const s = scale;
+function drawCloud(ctx, cx, cy, s) {
   ctx.fillStyle = 'rgba(255,255,255,0.85)';
-  // Main body
   px(ctx, cx, cy, 30 * s, 10 * s, 'rgba(255,255,255,0.85)');
   px(ctx, cx + 4 * s, cy - 6 * s, 22 * s, 8 * s, 'rgba(255,255,255,0.8)');
   px(ctx, cx + 10 * s, cy - 10 * s, 12 * s, 6 * s, 'rgba(255,255,255,0.7)');
-  // Bottom fluff
   px(ctx, cx - 4 * s, cy + 4 * s, 20 * s, 4 * s, 'rgba(255,255,255,0.6)');
 }
 
 function drawNet(ctx) {
   const netLeft = NET.X - NET.W / 2;
-
-  // Pole (thick)
   ctx.fillStyle = '#664';
   ctx.fillRect(netLeft - 1, NET.TOP_Y - 4, NET.W + 2, STAGE.GROUND_Y - NET.TOP_Y + 4);
-
-  // Pole cap
   ctx.fillStyle = '#fff';
   ctx.fillRect(netLeft - 3, NET.TOP_Y - 6, NET.W + 6, 4);
-
-  // Net mesh
   for (let y = NET.TOP_Y; y < STAGE.GROUND_Y; y += 6) {
     ctx.fillStyle = y % 12 < 6 ? 'rgba(255,255,255,0.7)' : 'rgba(200,200,200,0.5)';
     ctx.fillRect(netLeft - 2, y, NET.W + 4, 1);
   }
-
-  // Top band (white tape)
   ctx.fillStyle = '#fff';
   ctx.fillRect(netLeft - 4, NET.TOP_Y - 2, NET.W + 8, 5);
 }
