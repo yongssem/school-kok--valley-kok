@@ -42,7 +42,7 @@ function getPose(player) {
 }
 
 /* ── Scale factor for big characters ── */
-const S = 2.5; // base pixel scale
+const S = 1.4; // base pixel scale
 
 /* ── Head ── */
 function drawHead(ctx, cx, topY, charType, facing) {
