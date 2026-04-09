@@ -185,17 +185,17 @@ export function drawPlayer(ctx, player, charType) {
 
 /* ── Ball — beach volleyball style ── */
 export function drawBall(ctx, ball) {
+  const r = ball.r;
+
+  // Shadow on ground (drawn BEFORE rotate so it stays flat)
+  ctx.fillStyle = 'rgba(0,0,0,0.12)';
+  ctx.beginPath();
+  ctx.ellipse(ball.x + 3, STAGE.GROUND_Y + 2, r * 0.6, 3, 0, 0, Math.PI * 2);
+  ctx.fill();
+
   ctx.save();
   ctx.translate(ball.x, ball.y);
   ctx.rotate(ball.rot);
-
-  const r = ball.r;
-
-  // Shadow on ground
-  ctx.fillStyle = 'rgba(0,0,0,0.12)';
-  ctx.beginPath();
-  ctx.ellipse(3, STAGE.GROUND_Y - ball.y + 2, r * 0.6, 3, 0, 0, Math.PI * 2);
-  ctx.fill();
 
   // Main circle
   ctx.fillStyle = BALL_WHITE;
