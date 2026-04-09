@@ -1,42 +1,111 @@
-import { useRef, useEffect, useState } from 'react';
+import { useRef, useEffect, useState, useCallback } from 'react';
+
+const HOLD_FRAMES = 60; // 1 second at 60fps
 
 export default function StartMenu({ onStart, hands, videoRef }) {
   const canvasRef = useRef(null);
-  const { p1, p2, landmarks, ready } = hands;
+  const containerRef = useRef(null);
+  const { landmarks, ready } = hands;
   const [handDetected, setHandDetected] = useState(false);
 
-  // Draw camera preview + finger pointers on the canvas
+  // Button refs for hit-testing
+  const btn1PRef = useRef(null);
+  const btn2PRef = useRef(null);
+
+  // Hover state: which button is being held, and for how long
+  const hoverRef = useRef({ target: null, frames: 0 });
+
+  const handleSelect = useCallback((mode) => {
+    onStart(mode);
+  }, [onStart]);
+
   useEffect(() => {
     const canvas = canvasRef.current;
-    if (!canvas) return;
+    const container = containerRef.current;
+    if (!canvas || !container) return;
     const ctx = canvas.getContext('2d');
+
+    function getFingerScreenPos(lm) {
+      const tip = lm[8];
+      // Normalized coords → screen coords relative to container
+      const rect = container.getBoundingClientRect();
+      return {
+        x: (1 - tip.x) * rect.width,
+        y: tip.y * rect.height,
+        canvasX: (1 - tip.x) * canvas.width,
+        canvasY: tip.y * canvas.height,
+      };
+    }
+
+    function isInsideButton(btnRef, fx, fy) {
+      if (!btnRef.current || !container) return false;
+      const btnRect = btnRef.current.getBoundingClientRect();
+      const contRect = container.getBoundingClientRect();
+      // Convert button rect to container-relative coords
+      const bx = btnRect.left - contRect.left;
+      const by = btnRect.top - contRect.top;
+      const bw = btnRect.width;
+      const bh = btnRect.height;
+      // finger pos is also container-relative
+      return fx >= bx && fx <= bx + bw && fy >= by && fy <= by + bh;
+    }
+
+    function drawCircleGauge(cx, cy, progress) {
+      const r = 24;
+      // Background ring
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.strokeStyle = 'rgba(255,255,255,0.2)';
+      ctx.lineWidth = 4;
+      ctx.stroke();
+
+      // Progress arc
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * progress);
+      ctx.strokeStyle = '#facc15';
+      ctx.lineWidth = 4;
+      ctx.lineCap = 'round';
+      ctx.stroke();
+      ctx.lineCap = 'butt';
+    }
 
     let raf;
     function draw() {
+      // Resize canvas to match container
+      const rect = container.getBoundingClientRect();
+      if (canvas.width !== Math.round(rect.width) || canvas.height !== Math.round(rect.height)) {
+        canvas.width = Math.round(rect.width);
+        canvas.height = Math.round(rect.height);
+      }
+
       ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-      // Camera feed (mirrored, 15% opacity)
+      // Camera feed
       const vid = videoRef?.current;
       if (vid && vid.readyState >= 2) {
         ctx.save();
-        ctx.globalAlpha = 0.15;
+        ctx.globalAlpha = 0.12;
         ctx.translate(canvas.width, 0);
         ctx.scale(-1, 1);
         ctx.drawImage(vid, 0, 0, canvas.width, canvas.height);
         ctx.restore();
       }
 
-      // Draw index finger tips from landmarks
       const lmData = landmarks.current;
       let detected = false;
+      let hoveredBtn = null;
+      let fingerCanvasX = 0, fingerCanvasY = 0;
+
       for (const { landmarks: lm, label } of lmData) {
         detected = true;
-        const tip = lm[8];
-        const x = (1 - tip.x) * canvas.width;
-        const y = tip.y * canvas.height;
+        const pos = getFingerScreenPos(lm);
         const isP1 = label === 'Right';
+        const cx = pos.canvasX;
+        const cy = pos.canvasY;
+        fingerCanvasX = cx;
+        fingerCanvasY = cy;
 
-        // Finger line (5→6→7→8)
+        // Finger line
         ctx.strokeStyle = isP1 ? 'rgba(59,130,246,0.6)' : 'rgba(239,68,68,0.6)';
         ctx.lineWidth = 2;
         ctx.beginPath();
@@ -50,17 +119,17 @@ export default function StartMenu({ onStart, hands, videoRef }) {
         ctx.stroke();
 
         // Tip glow
-        const grad = ctx.createRadialGradient(x, y, 0, x, y, 18);
+        const grad = ctx.createRadialGradient(cx, cy, 0, cx, cy, 18);
         grad.addColorStop(0, isP1 ? 'rgba(59,130,246,0.6)' : 'rgba(239,68,68,0.6)');
         grad.addColorStop(1, 'rgba(0,0,0,0)');
         ctx.fillStyle = grad;
         ctx.beginPath();
-        ctx.arc(x, y, 18, 0, Math.PI * 2);
+        ctx.arc(cx, cy, 18, 0, Math.PI * 2);
         ctx.fill();
 
         // Tip dot
         ctx.beginPath();
-        ctx.arc(x, y, 8, 0, Math.PI * 2);
+        ctx.arc(cx, cy, 8, 0, Math.PI * 2);
         ctx.fillStyle = isP1 ? '#60a5fa' : '#f87171';
         ctx.fill();
         ctx.strokeStyle = '#fff';
@@ -71,7 +140,48 @@ export default function StartMenu({ onStart, hands, videoRef }) {
         ctx.font = 'bold 12px Jua, sans-serif';
         ctx.fillStyle = '#fff';
         ctx.textAlign = 'center';
-        ctx.fillText(isP1 ? 'P1' : 'P2', x, y - 22);
+        ctx.fillText(isP1 ? 'P1' : 'P2', cx, cy - 22);
+
+        // Check button hover (use screen-relative coords)
+        if (isInsideButton(btn1PRef, pos.x, pos.y)) hoveredBtn = '1p';
+        else if (isInsideButton(btn2PRef, pos.x, pos.y)) hoveredBtn = '2p';
+      }
+
+      // Update hover hold timer
+      const h = hoverRef.current;
+      if (hoveredBtn && hoveredBtn === h.target) {
+        h.frames++;
+        if (h.frames >= HOLD_FRAMES) {
+          h.frames = 0;
+          h.target = null;
+          handleSelect(hoveredBtn);
+        }
+      } else {
+        h.target = hoveredBtn;
+        h.frames = hoveredBtn ? 1 : 0;
+      }
+
+      // Draw gauge if hovering a button
+      if (h.target && h.frames > 0 && detected) {
+        const progress = h.frames / HOLD_FRAMES;
+        drawCircleGauge(fingerCanvasX, fingerCanvasY, progress);
+      }
+
+      // Highlight hovered button
+      if (h.target) {
+        const btnRef = h.target === '1p' ? btn1PRef : btn2PRef;
+        if (btnRef.current && container) {
+          const btnRect = btnRef.current.getBoundingClientRect();
+          const contRect = container.getBoundingClientRect();
+          const bx = (btnRect.left - contRect.left) / contRect.width * canvas.width;
+          const by = (btnRect.top - contRect.top) / contRect.height * canvas.height;
+          const bw = btnRect.width / contRect.width * canvas.width;
+          const bh = btnRect.height / contRect.height * canvas.height;
+
+          ctx.strokeStyle = '#facc15';
+          ctx.lineWidth = 3;
+          ctx.strokeRect(bx - 2, by - 2, bw + 4, bh + 4);
+        }
       }
 
       setHandDetected(detected);
@@ -80,12 +190,12 @@ export default function StartMenu({ onStart, hands, videoRef }) {
 
     raf = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(raf);
-  }, [landmarks, videoRef]);
+  }, [landmarks, videoRef, handleSelect]);
 
   const canStart = ready;
 
   return (
-    <div className="relative flex flex-col items-center justify-center min-h-[85vh] w-full">
+    <div ref={containerRef} className="relative flex flex-col items-center justify-center min-h-[85vh] w-full">
 
       {/* Background image */}
       <div className="absolute inset-0 flex items-center justify-center overflow-hidden rounded-3xl">
@@ -93,11 +203,9 @@ export default function StartMenu({ onStart, hands, videoRef }) {
         <div className="absolute inset-0 bg-gradient-to-b from-slate-900/70 via-slate-900/40 to-slate-900/80" />
       </div>
 
-      {/* Camera + finger preview canvas (covers full area) */}
+      {/* Canvas overlay */}
       <canvas
         ref={canvasRef}
-        width={640}
-        height={480}
         className="absolute inset-0 w-full h-full rounded-3xl z-[1]"
         style={{ pointerEvents: 'none' }}
       />
@@ -126,12 +234,12 @@ export default function StartMenu({ onStart, hands, videoRef }) {
             ? 'bg-green-500/10 border-green-500/30'
             : 'bg-yellow-500/10 border-yellow-500/30 animate-pulse'
         }`}>
-          <div className={`w-3 h-3 rounded-full ${ready ? (handDetected ? 'bg-green-400' : 'bg-green-400') : 'bg-yellow-400'}`} />
+          <div className={`w-3 h-3 rounded-full ${ready ? 'bg-green-400' : 'bg-yellow-400'}`} />
           <p className={`font-title text-sm ${ready ? 'text-green-400' : 'text-yellow-400'}`}>
             {!ready
               ? '카메라 연결 중...'
               : handDetected
-                ? '손 인식 완료! 게임을 시작하세요!'
+                ? '손 인식 완료! 버튼 위에 1초간 손가락을 올려보세요!'
                 : '카메라 준비 완료 — 손을 보여주세요!'
             }
           </p>
@@ -172,22 +280,41 @@ export default function StartMenu({ onStart, hands, videoRef }) {
           </div>
         </div>
 
-        <p className="text-slate-400 text-xs text-center">
-          혼자 할 땐 왼손만 올리면 AI가 상대해줘요!
-        </p>
+        {/* Mode selection buttons */}
+        <div className="flex gap-4 w-full">
+          <button
+            ref={btn1PRef}
+            onClick={() => canStart && handleSelect('1p')}
+            disabled={!canStart}
+            className={`font-title flex-1 py-5 text-2xl rounded-2xl transition-all shadow-xl ${
+              canStart
+                ? 'bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 text-white cursor-pointer hover:scale-105 active:scale-95'
+                : 'bg-slate-700 text-slate-500 cursor-not-allowed'
+            }`}
+          >
+            1인 모드
+            {canStart && <span className="block text-sm font-normal mt-1 opacity-70">vs AI</span>}
+          </button>
+          <button
+            ref={btn2PRef}
+            onClick={() => canStart && handleSelect('2p')}
+            disabled={!canStart}
+            className={`font-title flex-1 py-5 text-2xl rounded-2xl transition-all shadow-xl ${
+              canStart
+                ? 'bg-gradient-to-r from-orange-500 to-red-500 hover:from-orange-400 hover:to-red-400 text-white cursor-pointer hover:scale-105 active:scale-95'
+                : 'bg-slate-700 text-slate-500 cursor-not-allowed'
+            }`}
+          >
+            2인 모드
+            {canStart && <span className="block text-sm font-normal mt-1 opacity-70">친구와 함께</span>}
+          </button>
+        </div>
 
-        {/* Start button */}
-        <button
-          onClick={canStart ? onStart : undefined}
-          disabled={!canStart}
-          className={`font-title px-14 py-5 text-3xl rounded-2xl transition-all shadow-2xl ${
-            canStart
-              ? 'bg-gradient-to-r from-yellow-400 to-orange-400 hover:from-yellow-300 hover:to-orange-300 text-slate-900 cursor-pointer hover:scale-105 active:scale-95'
-              : 'bg-slate-700 text-slate-500 cursor-not-allowed'
-          }`}
-        >
-          {canStart ? '게임 시작!' : '카메라 준비 중...'}
-        </button>
+        {canStart && (
+          <p className="text-slate-500 text-xs text-center">
+            손가락을 버튼 위에 1초간 올려도 시작돼요!
+          </p>
+        )}
       </div>
     </div>
   );

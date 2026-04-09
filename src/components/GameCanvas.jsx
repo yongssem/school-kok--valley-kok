@@ -86,7 +86,7 @@ function drawBigScore(ctx, score, x, y, color) {
   ctx.fillText(score, x, y);
 }
 
-export default function GameCanvas({ onHome, hands, videoRef }) {
+export default function GameCanvas({ onHome, hands, videoRef, mode = '1p' }) {
   const canvasRef = useRef(null);
   const overlayRef = useRef(null);
   const { p1, p2, landmarks, ready } = hands;
@@ -165,8 +165,8 @@ export default function GameCanvas({ onHome, hands, videoRef }) {
     const h1 = p1.current;
     const h2 = p2.current;
 
-    // Detect single-player mode: only P1 hand visible → enable AI for P2
-    useAI.current = h1.active && !h2.active;
+    // Use AI for P2 in 1P mode
+    useAI.current = mode === '1p';
 
     // P1 finger position
     const f1 = {
