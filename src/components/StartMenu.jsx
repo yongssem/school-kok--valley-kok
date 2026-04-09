@@ -1,12 +1,86 @@
-import { useState, useEffect } from 'react';
+import { useRef, useEffect, useState } from 'react';
 
-export default function StartMenu({ onStart, ready, p1Active }) {
+export default function StartMenu({ onStart, hands, videoRef }) {
+  const canvasRef = useRef(null);
+  const { p1, p2, landmarks, ready } = hands;
   const [handDetected, setHandDetected] = useState(false);
 
+  // Draw camera preview + finger pointers on the canvas
   useEffect(() => {
-    const id = setInterval(() => setHandDetected(p1Active), 200);
-    return () => clearInterval(id);
-  }, [p1Active]);
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+
+    let raf;
+    function draw() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      // Camera feed (mirrored, 15% opacity)
+      const vid = videoRef?.current;
+      if (vid && vid.readyState >= 2) {
+        ctx.save();
+        ctx.globalAlpha = 0.15;
+        ctx.translate(canvas.width, 0);
+        ctx.scale(-1, 1);
+        ctx.drawImage(vid, 0, 0, canvas.width, canvas.height);
+        ctx.restore();
+      }
+
+      // Draw index finger tips from landmarks
+      const lmData = landmarks.current;
+      let detected = false;
+      for (const { landmarks: lm, label } of lmData) {
+        detected = true;
+        const tip = lm[8];
+        const x = (1 - tip.x) * canvas.width;
+        const y = tip.y * canvas.height;
+        const isP1 = label === 'Right';
+
+        // Finger line (5→6→7→8)
+        ctx.strokeStyle = isP1 ? 'rgba(59,130,246,0.6)' : 'rgba(239,68,68,0.6)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        for (const idx of [5, 6, 7, 8]) {
+          const pt = lm[idx];
+          const px = (1 - pt.x) * canvas.width;
+          const py = pt.y * canvas.height;
+          if (idx === 5) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.stroke();
+
+        // Tip glow
+        const grad = ctx.createRadialGradient(x, y, 0, x, y, 18);
+        grad.addColorStop(0, isP1 ? 'rgba(59,130,246,0.6)' : 'rgba(239,68,68,0.6)');
+        grad.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(x, y, 18, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Tip dot
+        ctx.beginPath();
+        ctx.arc(x, y, 8, 0, Math.PI * 2);
+        ctx.fillStyle = isP1 ? '#60a5fa' : '#f87171';
+        ctx.fill();
+        ctx.strokeStyle = '#fff';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        // Label
+        ctx.font = 'bold 12px Jua, sans-serif';
+        ctx.fillStyle = '#fff';
+        ctx.textAlign = 'center';
+        ctx.fillText(isP1 ? 'P1' : 'P2', x, y - 22);
+      }
+
+      setHandDetected(detected);
+      raf = requestAnimationFrame(draw);
+    }
+
+    raf = requestAnimationFrame(draw);
+    return () => cancelAnimationFrame(raf);
+  }, [landmarks, videoRef]);
 
   const canStart = ready;
 
@@ -15,18 +89,23 @@ export default function StartMenu({ onStart, ready, p1Active }) {
 
       {/* Background image */}
       <div className="absolute inset-0 flex items-center justify-center overflow-hidden rounded-3xl">
-        <img
-          src="/back1.png"
-          alt=""
-          className="w-full h-full object-cover opacity-30 blur-[2px]"
-        />
+        <img src="/back1.png" alt="" className="w-full h-full object-cover opacity-30 blur-[2px]" />
         <div className="absolute inset-0 bg-gradient-to-b from-slate-900/70 via-slate-900/40 to-slate-900/80" />
       </div>
+
+      {/* Camera + finger preview canvas (covers full area) */}
+      <canvas
+        ref={canvasRef}
+        width={640}
+        height={480}
+        className="absolute inset-0 w-full h-full rounded-3xl z-[1]"
+        style={{ pointerEvents: 'none' }}
+      />
 
       {/* Content */}
       <div className="relative z-10 flex flex-col items-center gap-5 px-6 max-w-lg mx-auto py-8">
 
-        {/* Hero image (sharp, no blur) */}
+        {/* Hero image */}
         <div className="w-72 rounded-2xl overflow-hidden shadow-2xl border-2 border-yellow-400/30">
           <img src="/back1.png" alt="배구콕 게임 미리보기" className="w-full" />
         </div>
@@ -47,7 +126,7 @@ export default function StartMenu({ onStart, ready, p1Active }) {
             ? 'bg-green-500/10 border-green-500/30'
             : 'bg-yellow-500/10 border-yellow-500/30 animate-pulse'
         }`}>
-          <div className={`w-3 h-3 rounded-full ${ready ? 'bg-green-400' : 'bg-yellow-400'}`} />
+          <div className={`w-3 h-3 rounded-full ${ready ? (handDetected ? 'bg-green-400' : 'bg-green-400') : 'bg-yellow-400'}`} />
           <p className={`font-title text-sm ${ready ? 'text-green-400' : 'text-yellow-400'}`}>
             {!ready
               ? '카메라 연결 중...'
