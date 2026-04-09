@@ -103,7 +103,8 @@ export default function GameCanvas({ onHome, hands, videoRef, mode = '1p' }) {
   const scorePauseRef = useRef(0);
   const serveLeftRef = useRef(true);
   const pausedRef = useRef(false);
-  const lastSideRef = useRef(null); // track which side last hit ball for rally counting
+  const gameOverRef = useRef(false);
+  const lastSideRef = useRef(null);
 
   const prevP1 = useRef({ x: STAGE.W * 0.25, y: STAGE.H * 0.5 });
   const prevP2 = useRef({ x: STAGE.W * 0.75, y: STAGE.H * 0.5 });
@@ -145,7 +146,11 @@ export default function GameCanvas({ onHome, hands, videoRef, mode = '1p' }) {
   }, [gameOver]);
 
   const update = useCallback(() => {
-    if (pausedRef.current) return;
+    if (pausedRef.current || gameOverRef.current) {
+      tickClouds();
+      updateParticles();
+      return;
+    }
 
     tickClouds();
     updateParticles();
@@ -239,7 +244,6 @@ export default function GameCanvas({ onHome, hands, videoRef, mode = '1p' }) {
         serveLeftRef.current = false;
       }
 
-      playScore();
       triggerShake(8, 4);
       spawnParticles(ball.x, ball.y, '#facc15', 12);
       resetRally();
@@ -248,8 +252,11 @@ export default function GameCanvas({ onHome, hands, videoRef, mode = '1p' }) {
       if (s.left >= WIN_SCORE || s.right >= WIN_SCORE) {
         playWin();
         setGameOver(true);
+        gameOverRef.current = true;
         return;
       }
+
+      playScore();
       scorePauseRef.current = 60;
     }
 
@@ -338,6 +345,7 @@ export default function GameCanvas({ onHome, hands, videoRef, mode = '1p' }) {
   }, [startLoop, stopLoop]);
 
   const handleRestart = () => {
+    gameOverRef.current = false;
     scoreRef.current = { left: 0, right: 0 };
     setScoreLeft(0);
     setScoreRight(0);
