@@ -2,9 +2,18 @@ import { useRef, useEffect, useCallback, useState } from 'react';
 import { STAGE, NET, WIN_SCORE } from '../game/constants.js';
 import { Ball } from '../game/ball.js';
 import { collideBallFinger } from '../game/physics.js';
-import { drawBall, drawBackground, tickFrame } from '../game/sprites.js';
+import { drawBall, drawBackground, tickFrame, tickClouds } from '../game/sprites.js';
 import { useHands } from '../hooks/useHands.js';
 import { useGameLoop } from '../hooks/useGameLoop.js';
+import { updateAI, resetAI } from '../game/ai.js';
+import { playHit, playScore, playWin, playRally } from '../game/audio.js';
+import {
+  spawnParticles, updateParticles, drawParticles,
+  pushTrail, drawTrail, clearTrail,
+  pushFingerTrail, drawFingerTrail,
+  triggerShake, getShakeOffset,
+  addRally, resetRally, getRallyMessage, updateRallyMessage,
+} from '../game/effects.js';
 import Hud from './Hud.jsx';
 
 const FINGER_R = 18;
@@ -30,7 +39,7 @@ function drawHandOverlay(ctx, landmarksData, w, h) {
       ctx.stroke();
     }
     for (let i = 0; i < landmarks.length; i++) {
-      if (i === 8) continue; // index tip drawn separately on game canvas
+      if (i === 8) continue;
       const lm = landmarks[i];
       ctx.beginPath();
       ctx.arc((1 - lm.x) * w, lm.y * h, 2, 0, Math.PI * 2);
@@ -40,9 +49,7 @@ function drawHandOverlay(ctx, landmarksData, w, h) {
   }
 }
 
-// Draw the finger pointer on the game canvas
 function drawFingerPointer(ctx, x, y, isP1) {
-  // Glow
   const grad = ctx.createRadialGradient(x, y, 0, x, y, FINGER_R + 6);
   grad.addColorStop(0, isP1 ? 'rgba(59,130,246,0.5)' : 'rgba(239,68,68,0.5)');
   grad.addColorStop(1, 'rgba(0,0,0,0)');
@@ -51,24 +58,35 @@ function drawFingerPointer(ctx, x, y, isP1) {
   ctx.arc(x, y, FINGER_R + 6, 0, Math.PI * 2);
   ctx.fill();
 
-  // Ring
   ctx.beginPath();
   ctx.arc(x, y, FINGER_R, 0, Math.PI * 2);
   ctx.strokeStyle = isP1 ? '#60a5fa' : '#f87171';
   ctx.lineWidth = 3;
   ctx.stroke();
 
-  // Center dot
   ctx.beginPath();
   ctx.arc(x, y, 4, 0, Math.PI * 2);
   ctx.fillStyle = isP1 ? '#93c5fd' : '#fca5a5';
   ctx.fill();
 
-  // Label
   ctx.font = 'bold 10px sans-serif';
   ctx.fillStyle = '#fff';
   ctx.textAlign = 'center';
   ctx.fillText(isP1 ? 'P1' : 'P2', x, y - FINGER_R - 4);
+}
+
+// Big pixel-style score numbers
+function drawBigScore(ctx, score, x, y, color) {
+  ctx.font = 'bold 48px sans-serif';
+  ctx.fillStyle = color;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'top';
+  // Shadow
+  ctx.fillStyle = 'rgba(0,0,0,0.3)';
+  ctx.fillText(score, x + 2, y + 2);
+  // Main
+  ctx.fillStyle = color;
+  ctx.fillText(score, x, y);
 }
 
 export default function GameCanvas({ onHome }) {
@@ -89,13 +107,16 @@ export default function GameCanvas({ onHome }) {
   const scorePauseRef = useRef(0);
   const serveLeftRef = useRef(true);
   const pausedRef = useRef(false);
+  const lastSideRef = useRef(null); // track which side last hit ball for rally counting
 
-  // Previous finger positions for velocity calc
   const prevP1 = useRef({ x: STAGE.W * 0.25, y: STAGE.H * 0.5 });
   const prevP2 = useRef({ x: STAGE.W * 0.75, y: STAGE.H * 0.5 });
-  // Current game-coord finger positions (for rendering)
   const curP1 = useRef({ x: STAGE.W * 0.25, y: STAGE.H * 0.5, active: false });
   const curP2 = useRef({ x: STAGE.W * 0.75, y: STAGE.H * 0.5, active: false });
+
+  // AI state
+  const aiPos = useRef({ x: STAGE.W * 0.75, y: STAGE.H * 0.4 });
+  const useAI = useRef(false);
 
   const [scale, setScale] = useState(1);
 
@@ -134,11 +155,16 @@ export default function GameCanvas({ onHome }) {
   const update = useCallback(() => {
     if (pausedRef.current) return;
 
+    tickClouds();
+    updateParticles();
+    updateRallyMessage();
+
     if (scorePauseRef.current > 0) {
       scorePauseRef.current--;
       if (scorePauseRef.current === 0) {
         setMessage(null);
         ballRef.current.reset(serveLeftRef.current);
+        clearTrail();
       }
       return;
     }
@@ -147,46 +173,63 @@ export default function GameCanvas({ onHome }) {
     const h1 = p1.current;
     const h2 = p2.current;
 
-    // Map normalized hand coords to game coords
-    // P1 plays left side, P2 plays right side
+    // Detect single-player mode: only P1 hand visible → enable AI for P2
+    useAI.current = h1.active && !h2.active;
+
+    // P1 finger position
     const f1 = {
       x: h1.active ? h1.x * STAGE.W : curP1.current.x,
       y: h1.active ? h1.y * STAGE.H : curP1.current.y,
     };
-    const f2 = {
-      x: h2.active ? h2.x * STAGE.W : curP2.current.x,
-      y: h2.active ? h2.y * STAGE.H : curP2.current.y,
-    };
-
-    // Clamp P1 to left side, P2 to right side
     f1.x = Math.max(FINGER_R, Math.min(NET.X - NET.W / 2 - FINGER_R, f1.x));
+
+    // P2 finger position (AI or real hand)
+    let f2;
+    if (useAI.current) {
+      const newAi = updateAI(ball, aiPos.current);
+      aiPos.current = newAi;
+      f2 = { x: newAi.x, y: newAi.y };
+    } else {
+      f2 = {
+        x: h2.active ? h2.x * STAGE.W : curP2.current.x,
+        y: h2.active ? h2.y * STAGE.H : curP2.current.y,
+      };
+    }
     f2.x = Math.max(NET.X + NET.W / 2 + FINGER_R, Math.min(STAGE.W - FINGER_R, f2.x));
 
-    // Collision
-    if (h1.active) {
+    // P1 collision
+    if (h1.active || false) {
       const hit = collideBallFinger(ball, f1, prevP1.current);
       if (hit) {
-        ball.vx = hit.vx;
-        ball.vy = hit.vy;
-        ball.x = hit.px;
-        ball.y = hit.py;
-      }
-    }
-    if (h2.active) {
-      const hit = collideBallFinger(ball, f2, prevP2.current);
-      if (hit) {
-        ball.vx = hit.vx;
-        ball.vy = hit.vy;
-        ball.x = hit.px;
-        ball.y = hit.py;
+        ball.vx = hit.vx; ball.vy = hit.vy;
+        ball.x = hit.px; ball.y = hit.py;
+        playHit();
+        spawnParticles(hit.px, hit.py, '#60a5fa', 6);
+        if (lastSideRef.current === 'right') { addRally(); playRally(); }
+        lastSideRef.current = 'left';
       }
     }
 
-    // Store for next frame
+    // P2 collision (AI or real)
+    {
+      const hit = collideBallFinger(ball, f2, prevP2.current);
+      if (hit) {
+        ball.vx = hit.vx; ball.vy = hit.vy;
+        ball.x = hit.px; ball.y = hit.py;
+        playHit();
+        spawnParticles(hit.px, hit.py, '#f87171', 6);
+        if (lastSideRef.current === 'left') { addRally(); playRally(); }
+        lastSideRef.current = 'right';
+      }
+    }
+
     prevP1.current = { x: f1.x, y: f1.y };
     prevP2.current = { x: f2.x, y: f2.y };
     curP1.current = { ...f1, active: h1.active };
-    curP2.current = { ...f2, active: h2.active };
+    curP2.current = { ...f2, active: h2.active || useAI.current };
+
+    // Ball trail
+    pushTrail(ball.x, ball.y);
 
     const scored = ball.update();
 
@@ -203,12 +246,24 @@ export default function GameCanvas({ onHome }) {
         setMessage('P2 득점!');
         serveLeftRef.current = false;
       }
+
+      playScore();
+      triggerShake(8, 4);
+      spawnParticles(ball.x, ball.y, '#facc15', 12);
+      resetRally();
+      lastSideRef.current = null;
+
       if (s.left >= WIN_SCORE || s.right >= WIN_SCORE) {
+        playWin();
         setGameOver(true);
         return;
       }
       scorePauseRef.current = 60;
     }
+
+    // Finger trails
+    if (curP1.current.active) pushFingerTrail('p1', f1.x, f1.y);
+    if (curP2.current.active) pushFingerTrail('p2', f2.x, f2.y);
 
     tickFrame();
   }, [p1, p2]);
@@ -218,15 +273,46 @@ export default function GameCanvas({ onHome }) {
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
 
+    // Screen shake
+    const shake = getShakeOffset();
+    ctx.save();
+    ctx.translate(shake.x, shake.y);
+
     drawBackground(ctx);
 
-    // Draw finger pointers on game canvas
+    // Ball trail (behind ball)
+    drawTrail(ctx, ballRef.current.r);
+
+    // Finger trails
+    drawFingerTrail(ctx, 'p1', '#60a5fa');
+    drawFingerTrail(ctx, 'p2', '#f87171');
+
+    // Finger pointers
     const c1 = curP1.current;
     const c2 = curP2.current;
     if (c1.active) drawFingerPointer(ctx, c1.x, c1.y, true);
     if (c2.active) drawFingerPointer(ctx, c2.x, c2.y, false);
 
     drawBall(ctx, ballRef.current);
+
+    // Particles on top
+    drawParticles(ctx);
+
+    // Big score numbers (corners)
+    drawBigScore(ctx, scoreRef.current.left, 50, 8, '#ef4444');
+    drawBigScore(ctx, scoreRef.current.right, STAGE.W - 50, 8, '#ef4444');
+
+    // Rally message
+    const rallyMsg = getRallyMessage();
+    if (rallyMsg) {
+      ctx.font = 'bold 20px sans-serif';
+      ctx.fillStyle = '#facc15';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(rallyMsg, STAGE.W / 2, STAGE.H / 2 - 40);
+    }
+
+    ctx.restore(); // end shake
 
     // Overlay: camera + hand skeleton
     const overlay = overlayRef.current;
@@ -268,6 +354,10 @@ export default function GameCanvas({ onHome }) {
     scorePauseRef.current = 0;
     serveLeftRef.current = true;
     ballRef.current.reset(true);
+    resetAI();
+    resetRally();
+    clearTrail();
+    lastSideRef.current = null;
   };
 
   const displayW = Math.round(STAGE.W * scale);
@@ -292,11 +382,11 @@ export default function GameCanvas({ onHome }) {
         />
         <div className="absolute inset-0" style={{ width: displayW, height: displayH }}>
           <Hud
-            scoreLeft={scoreLeft}
-            scoreRight={scoreRight}
             message={message}
             gameOver={gameOver}
             paused={paused}
+            scoreLeft={scoreLeft}
+            scoreRight={scoreRight}
             onRestart={handleRestart}
             onPause={togglePause}
             onHome={onHome}

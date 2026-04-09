@@ -245,6 +245,20 @@ export function drawBall(ctx, ball) {
   ctx.restore();
 }
 
+/* ── Cloud animation state ── */
+const clouds = [
+  { baseX: 60,  y: 30, s: 1.5, speed: 0.15 },
+  { baseX: 200, y: 55, s: 1.0, speed: 0.20 },
+  { baseX: 380, y: 25, s: 1.8, speed: 0.10 },
+  { baseX: 500, y: 50, s: 1.2, speed: 0.18 },
+  { baseX: 560, y: 70, s: 0.8, speed: 0.25 },
+];
+let cloudOffset = 0;
+
+export function tickClouds() {
+  cloudOffset += 1;
+}
+
 /* ── Background ── */
 export function drawBackground(ctx) {
   // Sky
@@ -264,12 +278,11 @@ export function drawBackground(ctx) {
   drawMountain(ctx, 50, STAGE.GROUND_Y, 140, 35);
   drawMountain(ctx, 400, STAGE.GROUND_Y, 180, 40);
 
-  // Clouds
-  drawCloud(ctx, 60, 30, 1.5);
-  drawCloud(ctx, 200, 55, 1.0);
-  drawCloud(ctx, 380, 25, 1.8);
-  drawCloud(ctx, 500, 50, 1.2);
-  drawCloud(ctx, 560, 70, 0.8);
+  // Animated clouds
+  for (const c of clouds) {
+    const cx = (c.baseX + cloudOffset * c.speed) % (STAGE.W + 80) - 40;
+    drawCloud(ctx, cx, c.y, c.s);
+  }
 
   // Horizon haze
   ctx.fillStyle = 'rgba(255,255,255,0.5)';

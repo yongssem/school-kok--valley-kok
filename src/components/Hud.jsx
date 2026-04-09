@@ -4,34 +4,24 @@ export default function Hud({
   scoreLeft, scoreRight, message, gameOver, paused,
   onRestart, onPause, onHome, scale = 1,
 }) {
+  const btnSize = `${Math.max(0.75, scale * 0.5)}rem`;
   const fontSize = Math.max(1, scale * 0.8);
 
   return (
-    <div className="absolute inset-0 pointer-events-none flex flex-col" style={{ fontSize: `${fontSize}rem` }}>
-      {/* Top bar: Home / Score / Pause */}
+    <div className="absolute inset-0 pointer-events-none flex flex-col">
+      {/* Top bar: Home / Pause only — scores drawn on canvas */}
       <div className="flex items-center justify-between px-4 pt-2">
         <button
           onClick={onHome}
-          className="pointer-events-auto px-3 py-1 bg-slate-700/80 hover:bg-slate-600 text-white font-bold rounded-lg cursor-pointer text-sm"
-          style={{ fontSize: `${Math.max(0.75, scale * 0.5)}rem` }}
+          className="pointer-events-auto px-3 py-1 bg-slate-700/80 hover:bg-slate-600 text-white font-bold rounded-lg cursor-pointer"
+          style={{ fontSize: btnSize }}
         >
           HOME
         </button>
-
-        <div className="flex items-center gap-4">
-          <span className="text-blue-400 font-bold tabular-nums" style={{ fontSize: `${fontSize * 1.4}rem` }}>
-            P1: {scoreLeft}
-          </span>
-          <span className="text-slate-500" style={{ fontSize: `${fontSize * 0.9}rem` }}>vs</span>
-          <span className="text-red-400 font-bold tabular-nums" style={{ fontSize: `${fontSize * 1.4}rem` }}>
-            P2: {scoreRight}
-          </span>
-        </div>
-
         <button
           onClick={onPause}
-          className="pointer-events-auto px-3 py-1 bg-slate-700/80 hover:bg-slate-600 text-white font-bold rounded-lg cursor-pointer text-sm"
-          style={{ fontSize: `${Math.max(0.75, scale * 0.5)}rem` }}
+          className="pointer-events-auto px-3 py-1 bg-slate-700/80 hover:bg-slate-600 text-white font-bold rounded-lg cursor-pointer"
+          style={{ fontSize: btnSize }}
         >
           {paused ? '▶' : '⏸'}
         </button>
