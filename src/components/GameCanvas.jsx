@@ -18,34 +18,32 @@ import Hud from './Hud.jsx';
 
 const FINGER_R = 18;
 
-// Hand skeleton connections
-const HAND_CONNECTIONS = [
-  [0,1],[1,2],[2,3],[3,4],
-  [0,5],[5,6],[6,7],[7,8],
-  [5,9],[9,10],[10,11],[11,12],
-  [9,13],[13,14],[14,15],[15,16],
-  [13,17],[17,18],[18,19],[19,20],[0,17],
-];
-
+// Draw only the index finger tip on the overlay
 function drawHandOverlay(ctx, landmarksData, w, h) {
   for (const { landmarks, label } of landmarksData) {
-    const color = label === 'Right' ? 'rgba(59,130,246,0.4)' : 'rgba(239,68,68,0.4)';
-    ctx.strokeStyle = color;
-    ctx.lineWidth = 1.5;
-    for (const [a, b] of HAND_CONNECTIONS) {
-      ctx.beginPath();
-      ctx.moveTo((1 - landmarks[a].x) * w, landmarks[a].y * h);
-      ctx.lineTo((1 - landmarks[b].x) * w, landmarks[b].y * h);
-      ctx.stroke();
+    const tip = landmarks[8];
+    const x = (1 - tip.x) * w;
+    const y = tip.y * h;
+    const isP1 = label === 'Right';
+
+    // Index finger line (5→6→7→8)
+    ctx.strokeStyle = isP1 ? 'rgba(59,130,246,0.5)' : 'rgba(239,68,68,0.5)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    for (const idx of [5, 6, 7, 8]) {
+      const lm = landmarks[idx];
+      const lx = (1 - lm.x) * w;
+      const ly = lm.y * h;
+      if (idx === 5) ctx.moveTo(lx, ly);
+      else ctx.lineTo(lx, ly);
     }
-    for (let i = 0; i < landmarks.length; i++) {
-      if (i === 8) continue;
-      const lm = landmarks[i];
-      ctx.beginPath();
-      ctx.arc((1 - lm.x) * w, lm.y * h, 2, 0, Math.PI * 2);
-      ctx.fillStyle = 'rgba(255,255,255,0.4)';
-      ctx.fill();
-    }
+    ctx.stroke();
+
+    // Tip dot
+    ctx.beginPath();
+    ctx.arc(x, y, 6, 0, Math.PI * 2);
+    ctx.fillStyle = isP1 ? '#60a5fa' : '#f87171';
+    ctx.fill();
   }
 }
 
