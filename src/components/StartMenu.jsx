@@ -1,22 +1,81 @@
 export default function StartMenu({ onStart }) {
   return (
-    <div className="flex flex-col items-center justify-center min-h-[80vh] gap-8">
-      <h1 className="text-6xl font-bold text-white tracking-tight">
-        배구콕
-      </h1>
-      <p className="text-slate-400 text-lg">
-        손 제스처로 조종하는 2D 픽셀아트 배구
+    <div className="flex flex-col items-center justify-center min-h-[85vh] gap-6 px-6 max-w-lg mx-auto">
+
+      {/* Title */}
+      <div className="text-center">
+        <h1 className="font-title text-7xl text-yellow-300 drop-shadow-lg tracking-wide">
+          배구콕!
+        </h1>
+        <p className="font-title text-xl text-sky-300 mt-2">
+          손가락으로 공을 쳐라!
+        </p>
+      </div>
+
+      {/* Animated ball icon */}
+      <div className="relative w-20 h-20 animate-bounce">
+        <div className="w-20 h-20 rounded-full bg-white border-4 border-red-400 flex items-center justify-center shadow-xl">
+          <div className="w-12 h-1 bg-red-400 rounded-full absolute" />
+          <div className="w-1 h-12 bg-blue-400 rounded-full absolute" />
+        </div>
+      </div>
+
+      {/* How to play — step cards */}
+      <div className="w-full space-y-3">
+        <div className="flex items-center gap-4 bg-slate-800/60 rounded-2xl px-5 py-4 backdrop-blur">
+          <div className="text-3xl w-12 h-12 bg-sky-500/20 rounded-xl flex items-center justify-center shrink-0">
+            <span className="font-title text-sky-400">1</span>
+          </div>
+          <div>
+            <p className="font-title text-white text-lg">카메라를 켜세요</p>
+            <p className="text-slate-400 text-sm">화면에 손이 보이면 준비 완료!</p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-4 bg-slate-800/60 rounded-2xl px-5 py-4 backdrop-blur">
+          <div className="text-3xl w-12 h-12 bg-yellow-500/20 rounded-xl flex items-center justify-center shrink-0">
+            <span className="font-title text-yellow-400">2</span>
+          </div>
+          <div>
+            <p className="font-title text-white text-lg">검지 손가락을 세워요</p>
+            <p className="text-slate-400 text-sm">검지가 공을 치는 라켓이에요!</p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-4 bg-slate-800/60 rounded-2xl px-5 py-4 backdrop-blur">
+          <div className="text-3xl w-12 h-12 bg-green-500/20 rounded-xl flex items-center justify-center shrink-0">
+            <span className="font-title text-green-400">3</span>
+          </div>
+          <div>
+            <p className="font-title text-white text-lg">공을 쳐서 넘기면 끝!</p>
+            <p className="text-slate-400 text-sm">상대 바닥에 떨어뜨리면 득점! 15점 먼저 내면 승리</p>
+          </div>
+        </div>
+      </div>
+
+      {/* Player info */}
+      <div className="flex gap-6 text-center">
+        <div className="bg-blue-500/10 border border-blue-500/30 rounded-xl px-5 py-3">
+          <p className="font-title text-blue-400 text-lg">왼손</p>
+          <p className="text-slate-400 text-xs mt-1">P1 (파란쪽)</p>
+        </div>
+        <div className="bg-red-500/10 border border-red-500/30 rounded-xl px-5 py-3">
+          <p className="font-title text-red-400 text-lg">오른손</p>
+          <p className="text-slate-400 text-xs mt-1">P2 (빨간쪽)</p>
+        </div>
+      </div>
+
+      <p className="text-slate-500 text-xs text-center">
+        혼자 할 땐 왼손만 올리면 AI가 상대해줘요!
       </p>
+
+      {/* Start button */}
       <button
         onClick={onStart}
-        className="px-10 py-4 bg-yellow-400 hover:bg-yellow-300 text-slate-900 font-bold text-2xl rounded-xl transition-colors shadow-lg cursor-pointer"
+        className="font-title px-14 py-5 bg-gradient-to-r from-yellow-400 to-orange-400 hover:from-yellow-300 hover:to-orange-300 text-slate-900 text-3xl rounded-2xl transition-all shadow-2xl cursor-pointer hover:scale-105 active:scale-95"
       >
-        시작
+        게임 시작!
       </button>
-      <div className="text-sm text-slate-500 mt-4 space-y-1">
-        <p>카메라 2개의 손으로 P1 / P2를 조종하세요</p>
-        <p>검지 올리기 = 점프 | 주먹 = 스파이크/다이빙</p>
-      </div>
     </div>
   );
 }
