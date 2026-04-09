@@ -27,7 +27,7 @@ export default function App() {
           />
         )}
         {screen === 'playing' && (
-          <GameCanvas onHome={() => setScreen('menu')} hands={hands} />
+          <GameCanvas onHome={() => setScreen('menu')} hands={hands} videoRef={videoRef} />
         )}
       </main>
       <footer className="text-center text-xs text-slate-500 py-6">

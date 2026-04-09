@@ -86,7 +86,7 @@ function drawBigScore(ctx, score, x, y, color) {
   ctx.fillText(score, x, y);
 }
 
-export default function GameCanvas({ onHome, hands }) {
+export default function GameCanvas({ onHome, hands, videoRef }) {
   const canvasRef = useRef(null);
   const overlayRef = useRef(null);
   const { p1, p2, landmarks, ready } = hands;
@@ -311,6 +311,17 @@ export default function GameCanvas({ onHome, hands }) {
     if (overlay) {
       const octx = overlay.getContext('2d');
       octx.clearRect(0, 0, overlay.width, overlay.height);
+
+      // Camera feed at 5% opacity — barely visible silhouette
+      const vid = videoRef?.current;
+      if (vid && vid.readyState >= 2) {
+        octx.save();
+        octx.globalAlpha = 0.05;
+        octx.translate(overlay.width, 0);
+        octx.scale(-1, 1);
+        octx.drawImage(vid, 0, 0, overlay.width, overlay.height);
+        octx.restore();
+      }
 
       const lmData = landmarks.current;
       if (lmData.length > 0) {
