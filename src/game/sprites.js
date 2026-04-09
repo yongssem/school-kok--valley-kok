@@ -183,11 +183,16 @@ export function drawPlayer(ctx, player, charType) {
   drawLegs(ctx, cx, topY + 32, pose, _frame);           // y+32..48
 }
 
-/* ── Ball — beach volleyball style ── */
+/* ── Ball — image based ── */
+let ballImage = null;
+const ballImg = new Image();
+ballImg.src = '/ball.png';
+ballImg.onload = () => { ballImage = ballImg; };
+
 export function drawBall(ctx, ball) {
   const r = ball.r;
 
-  // Shadow on ground (drawn BEFORE rotate so it stays flat)
+  // Shadow on ground
   ctx.fillStyle = 'rgba(0,0,0,0.12)';
   ctx.beginPath();
   ctx.ellipse(ball.x + 3, STAGE.GROUND_Y + 2, r * 0.6, 3, 0, 0, Math.PI * 2);
@@ -197,50 +202,15 @@ export function drawBall(ctx, ball) {
   ctx.translate(ball.x, ball.y);
   ctx.rotate(ball.rot);
 
-  // Main circle
-  ctx.fillStyle = BALL_WHITE;
-  ctx.beginPath();
-  ctx.arc(0, 0, r, 0, Math.PI * 2);
-  ctx.fill();
-
-  // Colored panels
-  ctx.fillStyle = BALL_RED;
-  ctx.beginPath();
-  ctx.moveTo(0, 0);
-  ctx.arc(0, 0, r, -Math.PI * 0.15, Math.PI * 0.35);
-  ctx.closePath();
-  ctx.fill();
-
-  ctx.fillStyle = BALL_BLUE;
-  ctx.beginPath();
-  ctx.moveTo(0, 0);
-  ctx.arc(0, 0, r, Math.PI * 0.55, Math.PI * 1.05);
-  ctx.closePath();
-  ctx.fill();
-
-  ctx.fillStyle = BALL_YELLOW;
-  ctx.beginPath();
-  ctx.moveTo(0, 0);
-  ctx.arc(0, 0, r, Math.PI * 1.25, Math.PI * 1.75);
-  ctx.closePath();
-  ctx.fill();
-
-  // Seams
-  ctx.strokeStyle = '#bbb';
-  ctx.lineWidth = 1;
-  for (let i = 0; i < 6; i++) {
-    const a = (Math.PI * 2 * i) / 6;
+  if (ballImage) {
+    ctx.drawImage(ballImage, -r, -r, r * 2, r * 2);
+  } else {
+    // Fallback circle while loading
+    ctx.fillStyle = '#f0c060';
     ctx.beginPath();
-    ctx.moveTo(0, 0);
-    ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
-    ctx.stroke();
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ctx.fill();
   }
-
-  // Highlight
-  ctx.fillStyle = 'rgba(255,255,255,0.35)';
-  ctx.beginPath();
-  ctx.arc(-r * 0.3, -r * 0.3, r * 0.3, 0, Math.PI * 2);
-  ctx.fill();
 
   ctx.restore();
 }
