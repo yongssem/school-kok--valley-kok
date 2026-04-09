@@ -197,9 +197,9 @@ export default function StartMenu({ onStart, hands, videoRef }) {
   return (
     <div ref={containerRef} className="relative flex flex-col items-center justify-center min-h-[85vh] w-full">
 
-      {/* Background image — 95% opacity, full cover */}
+      {/* Background image — 90% opacity, full cover */}
       <div className="absolute inset-0 overflow-hidden rounded-3xl">
-        <img src="/back1.png" alt="" className="w-full h-full object-cover" style={{ opacity: 0.95 }} />
+        <img src="/back1.png" alt="" className="w-full h-full object-cover" style={{ opacity: 0.9 }} />
       </div>
 
       {/* Canvas overlay */}
@@ -212,12 +212,15 @@ export default function StartMenu({ onStart, hands, videoRef }) {
       {/* Content */}
       <div className="relative z-10 flex flex-col items-center gap-5 px-6 max-w-lg mx-auto py-8">
 
-        {/* Title */}
-        <div className="text-center">
-          <h1 className="font-title text-7xl text-yellow-300 drop-shadow-lg tracking-wide">
+        {/* Title with text splash background */}
+        <div className="text-center px-8 py-4 rounded-3xl"
+             style={{ background: 'radial-gradient(ellipse, rgba(0,0,0,0.7) 0%, rgba(0,0,0,0.3) 60%, transparent 100%)' }}>
+          <h1 className="font-title text-yellow-300 tracking-wide"
+              style={{ fontSize: 'clamp(4rem, 12vw, 7rem)', textShadow: '0 0 20px rgba(250,204,21,0.5), 0 4px 8px rgba(0,0,0,0.8), 0 0 60px rgba(250,204,21,0.2)' }}>
             배구콕!
           </h1>
-          <p className="font-title text-xl text-sky-300 mt-1">
+          <p className="font-title text-xl text-sky-300 mt-1"
+             style={{ textShadow: '0 2px 6px rgba(0,0,0,0.8)' }}>
             손가락으로 공을 쳐라!
           </p>
         </div>
