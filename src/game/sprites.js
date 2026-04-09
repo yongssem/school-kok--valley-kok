@@ -186,7 +186,7 @@ export function drawPlayer(ctx, player, charType) {
 /* ── Ball — image based ── */
 let ballImage = null;
 const ballImg = new Image();
-ballImg.src = '/ball.png';
+ballImg.src = '/ball2.png';
 ballImg.onload = () => { ballImage = ballImg; };
 
 export function drawBall(ctx, ball) {
