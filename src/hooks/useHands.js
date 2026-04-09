@@ -40,6 +40,7 @@ export function useHands() {
   const [ready, setReady] = useState(false);
   const leftHandRef = useRef({ active: false, x: 0.25, y: 0.5, jump: false, fist: false });
   const rightHandRef = useRef({ active: false, x: 0.75, y: 0.5, jump: false, fist: false });
+  const landmarksRef = useRef([]); // raw landmarks for overlay drawing
   const cameraRef = useRef(null);
 
   const start = useCallback(async (videoEl) => {
@@ -61,19 +62,24 @@ export function useHands() {
       leftHandRef.current = { active: false, x: 0.25, y: 0.5, jump: false, fist: false };
       rightHandRef.current = { active: false, x: 0.75, y: 0.5, jump: false, fist: false };
 
+      // Store raw landmarks for overlay rendering
+      const rawLandmarks = [];
+
       if (results.multiHandLandmarks && results.multiHandedness) {
         for (let i = 0; i < results.multiHandLandmarks.length; i++) {
           const landmarks = results.multiHandLandmarks[i];
           const label = results.multiHandedness[i].label;
-          const center = landmarks[9];
+          const indexTip = landmarks[8]; // index finger tip — character follows this
 
           const handData = {
             active: true,
-            x: center.x,
-            y: center.y,
+            x: indexTip.x,
+            y: indexTip.y,
             jump: isIndexUp(landmarks),
             fist: isFist(landmarks),
           };
+
+          rawLandmarks.push({ landmarks, label, jump: handData.jump, fist: handData.fist });
 
           // Mirror correction: MediaPipe "Right" = user's left hand = P1
           if (label === 'Right') {
@@ -84,6 +90,7 @@ export function useHands() {
         }
       }
 
+      landmarksRef.current = rawLandmarks;
       if (!ready) setReady(true);
     });
 
@@ -101,6 +108,7 @@ export function useHands() {
   return {
     leftHand: leftHandRef,
     rightHand: rightHandRef,
+    landmarks: landmarksRef,
     ready,
     start,
   };

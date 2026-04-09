@@ -25,7 +25,7 @@ export default function App() {
           <GameCanvas
             p1Char={p1Char}
             p2Char={p2Char}
-            onGameOver={() => setScreen('menu')}
+            onHome={() => setScreen('menu')}
           />
         )}
       </main>
