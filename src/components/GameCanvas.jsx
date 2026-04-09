@@ -17,7 +17,7 @@ import Hud from './Hud.jsx';
 
 const FINGER_R = 18;
 
-// Draw only the index finger tip on the overlay
+// Overlay: just a small dot at the index tip
 function drawHandOverlay(ctx, landmarksData, w, h) {
   for (const { landmarks, label } of landmarksData) {
     const tip = landmarks[8];
@@ -25,23 +25,9 @@ function drawHandOverlay(ctx, landmarksData, w, h) {
     const y = tip.y * h;
     const isP1 = label === 'Right';
 
-    // Index finger line (5→6→7→8)
-    ctx.strokeStyle = isP1 ? 'rgba(59,130,246,0.5)' : 'rgba(239,68,68,0.5)';
-    ctx.lineWidth = 2;
     ctx.beginPath();
-    for (const idx of [5, 6, 7, 8]) {
-      const lm = landmarks[idx];
-      const lx = (1 - lm.x) * w;
-      const ly = lm.y * h;
-      if (idx === 5) ctx.moveTo(lx, ly);
-      else ctx.lineTo(lx, ly);
-    }
-    ctx.stroke();
-
-    // Tip dot
-    ctx.beginPath();
-    ctx.arc(x, y, 6, 0, Math.PI * 2);
-    ctx.fillStyle = isP1 ? '#60a5fa' : '#f87171';
+    ctx.arc(x, y, 5, 0, Math.PI * 2);
+    ctx.fillStyle = isP1 ? 'rgba(59,130,246,0.5)' : 'rgba(239,68,68,0.5)';
     ctx.fill();
   }
 }

@@ -68,29 +68,43 @@ export function clearTrail() {
   trail.length = 0;
 }
 
-/* ── Finger pointer trail ── */
-const FINGER_TRAIL_LEN = 6;
-const fingerTrails = { p1: [], p2: [] };
+/* ── Finger comet tail (sparkle particles that fade behind movement) ── */
+const cometParticles = { p1: [], p2: [] };
 
 export function pushFingerTrail(key, x, y) {
-  const t = fingerTrails[key];
-  t.push({ x, y });
-  if (t.length > FINGER_TRAIL_LEN) t.shift();
+  const arr = cometParticles[key];
+  // Spawn 1-2 sparkle particles at current position with slight random offset
+  const count = 1 + (Math.random() > 0.5 ? 1 : 0);
+  for (let i = 0; i < count; i++) {
+    arr.push({
+      x: x + (Math.random() - 0.5) * 8,
+      y: y + (Math.random() - 0.5) * 8,
+      vx: (Math.random() - 0.5) * 0.5,
+      vy: (Math.random() - 0.5) * 0.5 + 0.3,
+      life: 12 + Math.random() * 10,
+      maxLife: 22,
+      r: 1.5 + Math.random() * 2,
+    });
+  }
+  // Cap total particles
+  if (arr.length > 40) arr.splice(0, arr.length - 40);
 }
 
 export function drawFingerTrail(ctx, key, color) {
-  const t = fingerTrails[key];
-  if (t.length < 2) return;
-  ctx.lineCap = 'round';
-  for (let i = 1; i < t.length; i++) {
-    const alpha = i / t.length * 0.5;
-    ctx.strokeStyle = color;
-    ctx.globalAlpha = alpha;
-    ctx.lineWidth = 2 + i * 0.5;
+  const arr = cometParticles[key];
+  for (let i = arr.length - 1; i >= 0; i--) {
+    const p = arr[i];
+    p.x += p.vx;
+    p.y += p.vy;
+    p.life--;
+    if (p.life <= 0) { arr.splice(i, 1); continue; }
+
+    const alpha = p.life / p.maxLife;
+    ctx.globalAlpha = alpha * 0.7;
+    ctx.fillStyle = color;
     ctx.beginPath();
-    ctx.moveTo(t[i - 1].x, t[i - 1].y);
-    ctx.lineTo(t[i].x, t[i].y);
-    ctx.stroke();
+    ctx.arc(p.x, p.y, p.r * alpha, 0, Math.PI * 2);
+    ctx.fill();
   }
   ctx.globalAlpha = 1;
 }
