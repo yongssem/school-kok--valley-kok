@@ -1,37 +1,37 @@
-import { SPIKE_VX, SPIKE_VY, PLAYER_W, PLAYER_H, BALL_R } from './constants.js';
+import { BALL_R } from './constants.js';
+
+const FINGER_R = 18; // finger hitbox radius
 
 /**
- * Check and resolve collision between ball and player.
- * Pure function — caller applies returned velocity changes.
+ * Collide ball with a finger pointer.
+ * finger = { x, y } in game coordinates
+ * prevFinger = { x, y } previous frame position (for velocity)
+ * Returns new { vx, vy } or null if no collision.
  */
-export function collideBallPlayer(ball, player) {
-  // Player center is at (player.x, player.y - player.h/2)
-  const pcx = player.x;
-  const pcy = player.y - player.h / 2;
-  const dx = ball.x - pcx;
-  const dy = ball.y - pcy;
-  const hitW = PLAYER_W / 2 + BALL_R;
-  const hitH = PLAYER_H / 2 + BALL_R;
+export function collideBallFinger(ball, finger, prevFinger) {
+  const dx = ball.x - finger.x;
+  const dy = ball.y - finger.y;
+  const dist = Math.sqrt(dx * dx + dy * dy);
+  const minDist = BALL_R + FINGER_R;
 
-  if (Math.abs(dx) > hitW || Math.abs(dy) > hitH) return null;
+  if (dist > minDist || dist === 0) return null;
 
-  const angle = Math.atan2(dy, dx);
-  const speed = Math.sqrt(ball.vx * ball.vx + ball.vy * ball.vy);
-  const baseSpeed = Math.max(speed, 3);
+  // Push ball out of finger
+  const nx = dx / dist;
+  const ny = dy / dist;
 
-  // Spike: airborne + fist
-  if (player.jumping && player.fist) {
-    const dir = player.isLeft ? 1 : -1;
-    return {
-      vx: dir * SPIKE_VX,
-      vy: -SPIKE_VY,
-    };
-  }
+  // Finger velocity (how fast the finger moved this frame)
+  const fvx = finger.x - prevFinger.x;
+  const fvy = finger.y - prevFinger.y;
+  const fingerSpeed = Math.sqrt(fvx * fvx + fvy * fvy);
 
-  // Normal bounce — gentler
-  const bounceSpeed = baseSpeed * 0.7;
+  // Base bounce: reflect along normal + add finger momentum
+  const power = Math.max(2, Math.min(fingerSpeed * 0.8, 6));
   return {
-    vx: Math.cos(angle) * bounceSpeed,
-    vy: Math.min(Math.sin(angle) * bounceSpeed, -2),
+    vx: nx * power + fvx * 0.4,
+    vy: ny * power + fvy * 0.4,
+    // Push ball out of overlap
+    px: finger.x + nx * minDist,
+    py: finger.y + ny * minDist,
   };
 }

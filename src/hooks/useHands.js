@@ -1,26 +1,5 @@
 import { useRef, useState, useCallback } from 'react';
 
-function isFingerCurled(landmarks, tip, pip) {
-  return landmarks[tip].y > landmarks[pip].y;
-}
-
-function isIndexUp(landmarks) {
-  const indexUp = landmarks[8].y < landmarks[6].y;
-  const middleCurled = isFingerCurled(landmarks, 12, 10);
-  const ringCurled = isFingerCurled(landmarks, 16, 14);
-  const pinkyCurled = isFingerCurled(landmarks, 20, 18);
-  return indexUp && middleCurled && ringCurled && pinkyCurled;
-}
-
-function isFist(landmarks) {
-  return (
-    isFingerCurled(landmarks, 8, 6) &&
-    isFingerCurled(landmarks, 12, 10) &&
-    isFingerCurled(landmarks, 16, 14) &&
-    isFingerCurled(landmarks, 20, 18)
-  );
-}
-
 async function loadMediaPipe() {
   const handsModule = await import(
     /* @vite-ignore */
@@ -38,9 +17,10 @@ async function loadMediaPipe() {
 
 export function useHands() {
   const [ready, setReady] = useState(false);
-  const leftHandRef = useRef({ active: false, x: 0.25, y: 0.5, jump: false, fist: false });
-  const rightHandRef = useRef({ active: false, x: 0.75, y: 0.5, jump: false, fist: false });
-  const landmarksRef = useRef([]); // raw landmarks for overlay drawing
+  // Each pointer: { active, x, y } — normalized 0~1, mirrored
+  const p1Ref = useRef({ active: false, x: 0.25, y: 0.5 });
+  const p2Ref = useRef({ active: false, x: 0.75, y: 0.5 });
+  const landmarksRef = useRef([]);
   const cameraRef = useRef(null);
 
   const start = useCallback(async (videoEl) => {
@@ -59,33 +39,29 @@ export function useHands() {
     });
 
     hands.onResults((results) => {
-      leftHandRef.current = { active: false, x: 0.25, y: 0.5, jump: false, fist: false };
-      rightHandRef.current = { active: false, x: 0.75, y: 0.5, jump: false, fist: false };
-
-      // Store raw landmarks for overlay rendering
+      p1Ref.current = { active: false, x: 0.25, y: 0.5 };
+      p2Ref.current = { active: false, x: 0.75, y: 0.5 };
       const rawLandmarks = [];
 
       if (results.multiHandLandmarks && results.multiHandedness) {
         for (let i = 0; i < results.multiHandLandmarks.length; i++) {
-          const landmarks = results.multiHandLandmarks[i];
+          const lm = results.multiHandLandmarks[i];
           const label = results.multiHandedness[i].label;
-          const indexTip = landmarks[8]; // index finger tip — character follows this
+          const tip = lm[8]; // index finger tip
 
-          const handData = {
+          const data = {
             active: true,
-            x: indexTip.x,
-            y: indexTip.y,
-            jump: isIndexUp(landmarks),
-            fist: isFist(landmarks),
+            x: 1 - tip.x, // mirror
+            y: tip.y,
           };
 
-          rawLandmarks.push({ landmarks, label, jump: handData.jump, fist: handData.fist });
+          rawLandmarks.push({ landmarks: lm, label });
 
-          // Mirror correction: MediaPipe "Right" = user's left hand = P1
+          // MediaPipe "Right" = user's left hand = P1
           if (label === 'Right') {
-            leftHandRef.current = handData;
+            p1Ref.current = data;
           } else {
-            rightHandRef.current = handData;
+            p2Ref.current = data;
           }
         }
       }
@@ -105,11 +81,5 @@ export function useHands() {
     cameraRef.current = camera;
   }, [ready]);
 
-  return {
-    leftHand: leftHandRef,
-    rightHand: rightHandRef,
-    landmarks: landmarksRef,
-    ready,
-    start,
-  };
+  return { p1: p1Ref, p2: p2Ref, landmarks: landmarksRef, ready, start };
 }
