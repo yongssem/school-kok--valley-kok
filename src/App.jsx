@@ -1,16 +1,33 @@
-import { useState } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import StartMenu from './components/StartMenu.jsx';
 import GameCanvas from './components/GameCanvas.jsx';
+import { useHands } from './hooks/useHands.js';
 
 export default function App() {
-  const [screen, setScreen] = useState('menu'); // menu | playing
+  const [screen, setScreen] = useState('menu');
+  const hands = useHands();
+  const videoRef = useRef(null);
+
+  // Start camera once on mount
+  useEffect(() => {
+    if (videoRef.current) hands.start(videoRef.current);
+  }, [hands.start]);
 
   return (
     <div className="min-h-screen bg-slate-900 flex flex-col">
+      {/* Shared hidden video for MediaPipe */}
+      <video ref={videoRef} className="hidden" playsInline muted />
+
       <main className="flex-1 flex items-center justify-center p-4">
-        {screen === 'menu' && <StartMenu onStart={() => setScreen('playing')} />}
+        {screen === 'menu' && (
+          <StartMenu
+            onStart={() => setScreen('playing')}
+            ready={hands.ready}
+            p1Active={hands.p1.current.active}
+          />
+        )}
         {screen === 'playing' && (
-          <GameCanvas onHome={() => setScreen('menu')} />
+          <GameCanvas onHome={() => setScreen('menu')} hands={hands} />
         )}
       </main>
       <footer className="text-center text-xs text-slate-500 py-6">

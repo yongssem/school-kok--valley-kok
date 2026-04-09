@@ -3,7 +3,6 @@ import { STAGE, NET, WIN_SCORE } from '../game/constants.js';
 import { Ball } from '../game/ball.js';
 import { collideBallFinger } from '../game/physics.js';
 import { drawBall, drawBackground, tickFrame, tickClouds } from '../game/sprites.js';
-import { useHands } from '../hooks/useHands.js';
 import { useGameLoop } from '../hooks/useGameLoop.js';
 import { updateAI, resetAI } from '../game/ai.js';
 import { playHit, playScore, playWin, playRally } from '../game/audio.js';
@@ -87,11 +86,10 @@ function drawBigScore(ctx, score, x, y, color) {
   ctx.fillText(score, x, y);
 }
 
-export default function GameCanvas({ onHome }) {
+export default function GameCanvas({ onHome, hands }) {
   const canvasRef = useRef(null);
   const overlayRef = useRef(null);
-  const videoRef = useRef(null);
-  const { p1, p2, landmarks, ready, start } = useHands();
+  const { p1, p2, landmarks, ready } = hands;
 
   const ballRef = useRef(new Ball());
 
@@ -128,10 +126,6 @@ export default function GameCanvas({ onHome }) {
     window.addEventListener('resize', resize);
     return () => window.removeEventListener('resize', resize);
   }, []);
-
-  useEffect(() => {
-    if (videoRef.current) start(videoRef.current);
-  }, [start]);
 
   useEffect(() => {
     function onKey(e) {
@@ -318,15 +312,6 @@ export default function GameCanvas({ onHome }) {
       const octx = overlay.getContext('2d');
       octx.clearRect(0, 0, overlay.width, overlay.height);
 
-      if (videoRef.current && videoRef.current.readyState >= 2) {
-        octx.save();
-        octx.globalAlpha = 0.2;
-        octx.translate(overlay.width, 0);
-        octx.scale(-1, 1);
-        octx.drawImage(videoRef.current, 0, 0, overlay.width, overlay.height);
-        octx.restore();
-      }
-
       const lmData = landmarks.current;
       if (lmData.length > 0) {
         drawHandOverlay(octx, lmData, overlay.width, overlay.height);
@@ -410,12 +395,6 @@ export default function GameCanvas({ onHome }) {
           </div>
         )}
       </div>
-      <video ref={videoRef} className="hidden" playsInline muted />
-      {!ready && (
-        <p className="text-yellow-400 text-sm animate-pulse">
-          카메라 연결 중... (카메라 권한을 허용해주세요)
-        </p>
-      )}
     </div>
   );
 }

@@ -1,4 +1,16 @@
-export default function StartMenu({ onStart }) {
+import { useState, useEffect } from 'react';
+
+export default function StartMenu({ onStart, ready, p1Active }) {
+  // Poll hand active state for reactivity
+  const [handDetected, setHandDetected] = useState(false);
+
+  useEffect(() => {
+    const id = setInterval(() => setHandDetected(p1Active), 200);
+    return () => clearInterval(id);
+  }, [p1Active]);
+
+  const canStart = ready;
+
   return (
     <div className="flex flex-col items-center justify-center min-h-[85vh] gap-6 px-6 max-w-lg mx-auto">
 
@@ -18,6 +30,23 @@ export default function StartMenu({ onStart }) {
           <div className="w-12 h-1 bg-red-400 rounded-full absolute" />
           <div className="w-1 h-12 bg-blue-400 rounded-full absolute" />
         </div>
+      </div>
+
+      {/* Camera status */}
+      <div className={`flex items-center gap-3 px-5 py-3 rounded-2xl border ${
+        ready
+          ? 'bg-green-500/10 border-green-500/30'
+          : 'bg-yellow-500/10 border-yellow-500/30 animate-pulse'
+      }`}>
+        <div className={`w-3 h-3 rounded-full ${ready ? 'bg-green-400' : 'bg-yellow-400'}`} />
+        <p className={`font-title text-sm ${ready ? 'text-green-400' : 'text-yellow-400'}`}>
+          {!ready
+            ? '카메라 연결 중...'
+            : handDetected
+              ? '손 인식 완료! 게임을 시작하세요!'
+              : '카메라 준비 완료 — 손을 보여주세요!'
+          }
+        </p>
       </div>
 
       {/* How to play — step cards */}
@@ -71,10 +100,15 @@ export default function StartMenu({ onStart }) {
 
       {/* Start button */}
       <button
-        onClick={onStart}
-        className="font-title px-14 py-5 bg-gradient-to-r from-yellow-400 to-orange-400 hover:from-yellow-300 hover:to-orange-300 text-slate-900 text-3xl rounded-2xl transition-all shadow-2xl cursor-pointer hover:scale-105 active:scale-95"
+        onClick={canStart ? onStart : undefined}
+        disabled={!canStart}
+        className={`font-title px-14 py-5 text-3xl rounded-2xl transition-all shadow-2xl ${
+          canStart
+            ? 'bg-gradient-to-r from-yellow-400 to-orange-400 hover:from-yellow-300 hover:to-orange-300 text-slate-900 cursor-pointer hover:scale-105 active:scale-95'
+            : 'bg-slate-700 text-slate-500 cursor-not-allowed'
+        }`}
       >
-        게임 시작!
+        {canStart ? '게임 시작!' : '카메라 준비 중...'}
       </button>
     </div>
   );
