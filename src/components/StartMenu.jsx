@@ -197,10 +197,9 @@ export default function StartMenu({ onStart, hands, videoRef }) {
   return (
     <div ref={containerRef} className="relative flex flex-col items-center justify-center min-h-[85vh] w-full">
 
-      {/* Background image */}
-      <div className="absolute inset-0 flex items-center justify-center overflow-hidden rounded-3xl">
-        <img src="/back1.png" alt="" className="w-full h-full object-cover opacity-30 blur-[2px]" />
-        <div className="absolute inset-0 bg-gradient-to-b from-slate-900/70 via-slate-900/40 to-slate-900/80" />
+      {/* Background image — 95% opacity, full cover */}
+      <div className="absolute inset-0 overflow-hidden rounded-3xl">
+        <img src="/back1.png" alt="" className="w-full h-full object-cover" style={{ opacity: 0.95 }} />
       </div>
 
       {/* Canvas overlay */}
@@ -212,11 +211,6 @@ export default function StartMenu({ onStart, hands, videoRef }) {
 
       {/* Content */}
       <div className="relative z-10 flex flex-col items-center gap-5 px-6 max-w-lg mx-auto py-8">
-
-        {/* Hero image */}
-        <div className="w-72 rounded-2xl overflow-hidden shadow-2xl border-2 border-yellow-400/30">
-          <img src="/back1.png" alt="배구콕 게임 미리보기" className="w-full" />
-        </div>
 
         {/* Title */}
         <div className="text-center">
