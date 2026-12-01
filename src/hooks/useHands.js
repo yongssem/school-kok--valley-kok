@@ -21,65 +21,106 @@ export function useHands() {
   const p1Ref = useRef({ active: false, x: 0.25, y: 0.5 });
   const p2Ref = useRef({ active: false, x: 0.75, y: 0.5 });
   const landmarksRef = useRef([]);
-  const cameraRef = useRef(null);
+  const [cameraError, setCameraError] = useState(null);
 
-  const start = useCallback(async (videoEl) => {
-    const { Hands, Camera } = await loadMediaPipe();
+  const start = useCallback((videoEl) => {
+    let stopped = false;
+    let hasResults = false;
+    let camera;
+    let hands;
 
-    const hands = new Hands({
-      locateFile: (file) =>
-        `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`,
-    });
+    async function stopCamera() {
+      try {
+        await camera?.stop();
+      } finally {
+        await hands?.close();
+      }
+    }
 
-    hands.setOptions({
-      maxNumHands: 2,
-      modelComplexity: 0,
-      minDetectionConfidence: 0.6,
-      minTrackingConfidence: 0.5,
-    });
+    function reportFailure(error) {
+      if (stopped) return;
+      stopped = true;
+      setReady(false);
+      setCameraError(error?.name === 'NotAllowedError'
+        ? '브라우저에서 카메라 권한을 허용한 뒤 새로고침해 주세요.'
+        : '카메라를 시작할 수 없어요. 연결 상태를 확인한 뒤 새로고침해 주세요.');
+      void stopCamera().catch(() => {});
+    }
 
-    hands.onResults((results) => {
-      p1Ref.current = { active: false, x: 0.25, y: 0.5 };
-      p2Ref.current = { active: false, x: 0.75, y: 0.5 };
-      const rawLandmarks = [];
+    async function connectCamera() {
+      const { Hands, Camera } = await loadMediaPipe();
+      if (stopped) return;
+      hands = new Hands({
+        locateFile: (file) =>
+          `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`,
+      });
 
-      if (results.multiHandLandmarks && results.multiHandedness) {
-        for (let i = 0; i < results.multiHandLandmarks.length; i++) {
-          const lm = results.multiHandLandmarks[i];
-          const label = results.multiHandedness[i].label;
-          const tip = lm[8]; // index finger tip
+      hands.setOptions({
+        maxNumHands: 2,
+        modelComplexity: 0,
+        minDetectionConfidence: 0.6,
+        minTrackingConfidence: 0.5,
+      });
 
-          const data = {
-            active: true,
-            x: 1 - tip.x, // mirror
-            y: tip.y,
-          };
+      hands.onResults((results) => {
+        if (stopped) return;
+        p1Ref.current = { active: false, x: 0.25, y: 0.5 };
+        p2Ref.current = { active: false, x: 0.75, y: 0.5 };
+        const rawLandmarks = [];
 
-          rawLandmarks.push({ landmarks: lm, label });
+        if (results.multiHandLandmarks && results.multiHandedness) {
+          for (let i = 0; i < results.multiHandLandmarks.length; i++) {
+            const lm = results.multiHandLandmarks[i];
+            const label = results.multiHandedness[i].label;
+            const tip = lm[8]; // index finger tip
 
-          // MediaPipe "Right" = user's left hand = P1
-          if (label === 'Right') {
-            p1Ref.current = data;
-          } else {
-            p2Ref.current = data;
+            const data = {
+              active: true,
+              x: 1 - tip.x, // mirror
+              y: tip.y,
+            };
+
+            rawLandmarks.push({ landmarks: lm, label });
+
+            // MediaPipe "Right" = user's left hand = P1
+            if (label === 'Right') {
+              p1Ref.current = data;
+            } else {
+              p2Ref.current = data;
+            }
           }
         }
-      }
 
-      landmarksRef.current = rawLandmarks;
-      if (!ready) setReady(true);
-    });
+        landmarksRef.current = rawLandmarks;
+        if (!hasResults) {
+          hasResults = true;
+          setReady(true);
+        }
+      });
 
-    const camera = new Camera(videoEl, {
-      onFrame: async () => {
-        await hands.send({ image: videoEl });
-      },
-      width: 320,
-      height: 240,
-    });
-    camera.start();
-    cameraRef.current = camera;
-  }, [ready]);
+      camera = new Camera(videoEl, {
+        onFrame: async () => {
+          if (stopped) return;
+          try {
+            await hands.send({ image: videoEl });
+          } catch (error) {
+            reportFailure(error);
+          }
+        },
+        width: 320,
+        height: 240,
+      });
+      await camera.start();
+      if (stopped) await camera.stop();
+    }
 
-  return { p1: p1Ref, p2: p2Ref, landmarks: landmarksRef, ready, start };
+    void connectCamera().catch(reportFailure);
+    return () => {
+      if (stopped) return;
+      stopped = true;
+      void stopCamera().catch(() => {});
+    };
+  }, []);
+
+  return { p1: p1Ref, p2: p2Ref, landmarks: landmarksRef, ready, cameraError, start };
 }
