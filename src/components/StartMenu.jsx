@@ -2,10 +2,22 @@ import { useRef, useEffect, useState, useCallback } from 'react';
 
 const HOLD_FRAMES = 60; // 1 second at 60fps
 
+const updates = [
+  {
+    date: '2026-12-02',
+    changes: [
+      '첫 화면에서 최근 업데이트 날짜와 변경 내역을 볼 수 있어요.',
+      '카메라를 시작할 수 없을 때 해결 방법을 안내해요.',
+      '게임을 만드는 데 쓰는 도구의 보안 업데이트를 적용했어요.',
+    ],
+  },
+  { date: '2026-04-10', changes: ['게임에서 사용하는 공 그림을 바꿨어요.'] },
+];
+
 export default function StartMenu({ onStart, hands, videoRef }) {
   const canvasRef = useRef(null);
   const containerRef = useRef(null);
-  const { landmarks, ready } = hands;
+  const { landmarks, ready, cameraError } = hands;
   const [handDetected, setHandDetected] = useState(false);
 
   // Button refs for hit-testing
@@ -225,20 +237,36 @@ export default function StartMenu({ onStart, hands, videoRef }) {
           </p>
         </div>
 
+        <details className="w-full rounded-2xl bg-slate-900/85 px-4 text-sm text-slate-100">
+          <summary className="cursor-pointer py-2.5 font-title text-sky-200">
+            최근 업데이트: <time dateTime={updates[0].date}>{updates[0].date}</time>
+          </summary>
+          <ol className="space-y-3 pb-3">
+            {updates.map(({ date, changes }) => (
+              <li key={date}>
+                <time dateTime={date} className="font-bold">{date}</time>
+                <ul className="ml-5 list-disc space-y-1 pt-1">
+                  {changes.map(change => <li key={change}>{change}</li>)}
+                </ul>
+              </li>
+            ))}
+          </ol>
+        </details>
+
         {/* Camera status */}
-        <div className={`flex items-center gap-3 px-5 py-3 rounded-2xl border backdrop-blur-sm ${
-          ready
-            ? 'bg-green-500/10 border-green-500/30'
-            : 'bg-yellow-500/10 border-yellow-500/30 animate-pulse'
+        <div role="status" className={`flex items-center gap-3 px-5 py-3 rounded-2xl border backdrop-blur-sm ${
+          cameraError ? 'bg-slate-900/85 border-red-400/60 text-red-200'
+            : ready ? 'bg-green-500/10 border-green-500/30 text-green-400'
+              : 'bg-yellow-500/10 border-yellow-500/30 text-yellow-400 animate-pulse'
         }`}>
-          <div className={`w-3 h-3 rounded-full ${ready ? 'bg-green-400' : 'bg-yellow-400'}`} />
-          <p className={`font-title text-sm ${ready ? 'text-green-400' : 'text-yellow-400'}`}>
-            {!ready
+          <div className="w-3 h-3 shrink-0 rounded-full bg-current" />
+          <p className="font-title text-sm">
+            {cameraError || (!ready
               ? '카메라 연결 중...'
               : handDetected
                 ? '손 인식 완료! 버튼 위에 1초간 손가락을 올려보세요!'
                 : '카메라 준비 완료 — 손을 보여주세요!'
-            }
+            )}
           </p>
         </div>
 

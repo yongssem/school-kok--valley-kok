@@ -7,11 +7,13 @@ export default function App() {
   const [screen, setScreen] = useState('menu');
   const [mode, setMode] = useState('1p');
   const hands = useHands();
+  const { start } = hands;
   const videoRef = useRef(null);
 
   useEffect(() => {
-    if (videoRef.current) hands.start(videoRef.current);
-  }, [hands.start]);
+    if (!videoRef.current) return;
+    return start(videoRef.current);
+  }, [start]);
 
   const handleStart = (selectedMode) => {
     setMode(selectedMode);
